@@ -1,0 +1,250 @@
+---
+marp: true
+theme: my-slideshow-theme
+paginate: false
+style: |
+  .kw { color: var(--color-accent); font-weight: 700; }
+  .note { font-size: 20px; font-weight: 600; color: var(--color-muted); }
+  .sub { display: block; margin-top: 12px; color: var(--color-muted); font-size: 26px; font-weight: 600; }
+  section.refs ul { font-size: 0.55em; line-height: 1.35; }
+  section.refs li { margin: 0.2em 0; word-break: break-all; }
+  table { font-size: 26px; }
+  td:first-child, th:first-child { white-space: nowrap; }
+  .sum { font-size: 40px; line-height: 1.7; text-align: center; }
+  .sum code { font-size: 34px; }
+  .big { font-size: 64px; font-weight: 800; color: var(--color-accent); text-align: center; margin: 12px 0; }
+  .diff { font-size: 34px; text-align: center; }
+  /* 2つの選択肢を左右のカードで並べる */
+  .qs { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; margin-top: 24px; }
+  .qs .q { border: 2px solid var(--color-accent); border-radius: 16px; padding: 24px 28px; text-align: left; }
+  .qs .q.on { background: #eef6ea; }
+  .qs .label { font-size: 30px; font-weight: 800; color: var(--color-accent); margin-bottom: 8px; }
+  .qs .text { font-size: 26px; font-weight: 600; line-height: 1.5; }
+---
+
+<!-- _class: title -->
+
+# PHP のプロダクトに mago を入れてみた<br>〜速さと、合わせ方と、見送ったもの〜
+
+YYYY/MM/DD イベント名（TODO）
+
+おさない
+
+<!--
+〜0:10 「自分たちのプロダクトに mago を入れてみた話をします」
+-->
+
+---
+
+# きっかけ
+
+* PHPカンファレンス香川2026（2026/05/09）
+  * 松尾篤さん「20年以上続くプロダクトでも使い続けられる<br>静的解析ツールを求めて」
+* その中で mago が紹介されていた
+  * 120万行超のコードを試しに解析して **約30秒**
+  * 全面移行はせず、これから検証という温度感
+* → **うちでも試してみよう**
+
+<span class="note">出典: speakerdeck.com/matsuo_atsushi（22〜24枚目付近）</span>
+
+<!--
+〜0:30 数字は松尾さんの発表の数字として言う。「温度感が同じ」でトーンを決める。
+-->
+
+---
+
+# mago とは
+
+* PHP 向けの **Rust 製** 統合ツール
+  * 「A PHP toolchain, _oxidized_.」（公式サイト）
+* 1つのバイナリに
+  * `mago analyze`（静的解析）／`mago lint`（リンター）／`mago format`（フォーマッター）
+  * `mago guard`（アーキテクチャのルール）
+* **Rust だから速い！**
+  * Clippy（Rust のリンター）や OXC から影響を受けている
+
+<!--
+〜1:00 知らない人向けに30秒で。「Rust製で、並列に処理する作りなので速い」と添える。押したら影響元は省く。
+-->
+
+---
+
+# 入れたもの
+
+自社の Laravel 製 API（比較的小さめのコードベース）
+
+| | 導入前 | 導入後 |
+|---|---|---|
+| format | php-cs-fixer（**手動のみ**） | **mago format**（CI で毎 PR） |
+| lint | なし | **mago lint**（新しく増えた） |
+| 静的解析 | PHPStan＋Larastan | そのまま（analyze は見送り） |
+| アーキテクチャ | PHPArkitect | そのまま（guard を検証中） |
+
+<!--
+〜1:25 「整形は CI に入っていなかった」をはっきり言う（8枚目の伏線）。
+-->
+
+---
+
+# つまったところ①：format の差分
+
+* php-cs-fixer と mago format は **完全な互換ではない**
+  * 一番近い `psr-12` プリセットでも差分が出る
+
+<div class="diff">
+
+```diff
+- declare(strict_types=1);
++ declare(strict_types = 1);
+```
+
+</div>
+
+* これだけで **650 ファイル**
+* 整形と自動修正を一括で当てたら **698 ファイル** が変わった
+
+<!--
+〜1:55 コードを指して一拍置く。698 は「整形と自動修正を一括で当てた」数字。「format だけで 698」とは言わない。
+-->
+
+---
+
+# どう乗り越えたか：規約をツールに合わせた
+
+<div class="qs">
+  <div class="q"><div class="label">A. ツールを規約に寄せる</div><div class="text">既存の書き方を守る<br>設定で mago を近づける</div></div>
+  <div class="q on"><div class="label">B. 規約をツールに合わせる ✔</div><div class="text">mago の出力を<br>新しい規約にする</div></div>
+</div>
+
+* mago の formatter は「**opinionated by design**」（公式）
+  * 元の書式を捨てて出し直す（Prettier・rustfmt と同じ）
+* できた理由：コードベースが小さめ・**リファクタのフェーズ** だった
+* 社内の大きなプロダクトでは **lint だけ** mago にした
+
+<!--
+〜2:35 二択を見せてから B を選んだと言う。整形だけのコミットに分けたことも口頭で添える。大きなプロダクトの名前は出さない。
+-->
+
+---
+
+# つまったところ②：lint の指摘
+
+* lint は **新しく増えた** → 既存コードに指摘が大量に出る
+* 機械的に直せるものは `mago lint --fix` で自動修正
+* 残りは **baseline** に退避
+  * いまある指摘を記録し、**新しく増えた指摘だけ** を違反にする
+
+<div class="big">870 件 → 8 件</div>
+
+<span class="sub" style="text-align: center;">baseline に退避した指摘を、少しずつ直した（2026/11 時点）</span>
+
+<!--
+〜3:05 870 は「自動修正のあとに残った件数」。残る 8 件は引数が多すぎる（設計を変えないと直らない）もの。
+-->
+
+---
+
+# 結果：速い
+
+| 同じコードに流す（キャッシュなし） | 時間 |
+|---|---|
+| php-cs-fixer（導入前の設定・1コア） | 約 16.8 秒 |
+| php-cs-fixer（9コア並列） | 約 3.6 秒 |
+| `mago format --check` | **約 0.1 秒** |
+| `mago lint` | **約 0.1 秒** |
+
+* CI でも mago のジョブは約14秒、**本体は約1秒**
+* → 手動だった整形チェックを **全 PR で必須** にできた
+
+<span class="note">Apple M5・php-cs-fixer 3.95・mago 1.52。ルールは完全には一致しないため単純比較ではない</span>
+
+<!--
+〜3:50 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
+-->
+
+---
+
+# analyze は合わなかった
+
+* 速さは PHPStan の **約4倍**
+* でも、PHPStan ではほぼ指摘のないコードに **数千件規模** の指摘
+* 原因：**Larastan にあたるものが無い**
+  * Eloquent のマジックプロパティ・マジックメソッドを理解できない
+  * Pest のクロージャ内の `$this` を理解できない
+* → 型チェックは **PHPStan＋Larastan のまま**
+  * Laravel のプロダクトには、今はまだ合わなかった
+
+<!--
+〜4:25 具体的な件数は言わない。「使えない」ではなく「Laravel には今はまだ合わなかった」。
+-->
+
+---
+
+# いま検証中：guard
+
+* アーキテクチャテスト（Deptrac / PHPArkitect）を mago で
+  * 公式も deptrac・arkitect と同じ領域を扱うと説明
+* 検証では
+  * PHPArkitect のルール **24 本を全部** guard で書けた
+  * 実行時間は **約3秒 → 約0.05秒**
+* 置き換えるかは **まだ決めていない**
+
+<!--
+〜4:45 押していたら数字だけ見せて流す。「検証では」を必ず付ける。
+-->
+
+---
+
+<!-- _class: message -->
+
+# まとめ
+
+<div class="sum">
+
+format と lint は **入れてよかった**<br>
+analyze は Laravel では **まだ様子見**<br>
+まずは手元で一度 `mago format --check`
+
+</div>
+
+<!--
+〜5:00 間を取って。ありがとうございました。
+-->
+
+---
+
+<!-- _class: refs -->
+
+# References
+
+* 松尾篤「20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて」PHPカンファレンス香川2026<br>https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605
+* mago 公式サイト https://mago.carthage.software/
+* mago GitHub https://github.com/carthage-software/mago
+* Formatter https://mago.carthage.software/latest/en/tools/formatter/overview
+* Formatter の設定（プリセット） https://mago.carthage.software/latest/en/tools/formatter/configuration-reference
+* Baseline https://mago.carthage.software/latest/en/fundamentals/baseline
+* Analyzer https://mago.carthage.software/latest/en/tools/analyzer/overview
+* Guard https://mago.carthage.software/latest/en/tools/guard/overview
+
+---
+
+<!-- _class: profile -->
+
+# 自己紹介
+
+![profile](../../themes/my-sns-icon.jpg)
+
+<div class="profile-body">
+
+<p class="profile-name">おさない</p>
+
+<p class="profile-handle">X: @000sak000</p>
+
+- TODO: 所属・担当をどこまで出すか決める
+- PHPカンファレンス新潟2026 コアスタッフ
+
+</div>
+
+<!--
+〜5:05 「mago 触ってる方、ぜひ話しかけてください」
+-->

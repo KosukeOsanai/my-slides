@@ -1,0 +1,225 @@
+# 調査メモ — mago 導入事例 LT（仮フォルダ `draft-mago`）
+
+発表タイトル（仮）: **PHP のプロダクトに mago を入れてみた 〜速さと、合わせ方と、見送ったもの〜**
+持ち時間: 5分（少し詰め気味で可）／ 社外向け
+発表日・イベント名: **未定**（決まったらフォルダ名を `YYYYMMDD-イベント名` に変え、タイトルスライドを直す）
+
+> ⚠️ このリポジトリは **public**。社内の issue 番号・private リポ名・社内のファイル名・社内の Slack などは、このメモにもスライドにも書かない。
+> 社内の根拠は「社内の導入 issue」「社内の評価（2026-11）」のように書き、一次情報は社内で確認する。
+
+---
+
+## 1. このLTの目的・トーン
+
+- 目的: **mago をプロダクトに入れて試してみた結果を共有する**。聞いた人が「ちょっと触ってみようかな」と思えるくらいの材料を渡す
+- トーン: 導入をすすめるのではなく **検証レポート**。良かったこと（速い・CI に入れられた）と、合わなかったこと（analyze）を同じ温度で話す
+- 主役: **速さ（CI）**。山場は「つまったところ（format の差分）」と「結果：速い」
+- 聴衆: 社外の PHP エンジニア。**mago を知らない人も多い** 前提 → 冒頭で mago の概要を入れる
+- 持ち帰ってほしいこと: 「format と lint は入れてよかった。analyze はまだ様子見」「気になったら手元で一度 `mago format --check` を流してみて」
+
+## 2. 話し方の方針・言わないこと
+
+- 社内の issue 番号・リポ名・社内のファイル名は出さない。プロダクトは「自社の Laravel 製の API（比較的小さめ）」と言う
+- analyze と PHPStan の **具体的な件数は出さない**（自社コードの品質指標と受け取られるため）。「数千件規模」「桁違い」とぼかす
+- 「analyze は使えない」と断定しない。「Laravel のプロダクトには、今はまだ合わなかった」と言う（他フレームワークや素の PHP では事情が違う）
+- 「Rust だから速い」は見出しとしては使う。台本では「Rust 製で、並列に処理する作りなので速い」くらいに添えて断定を弱める
+- 「mago の formatter は設定項目が少ない」とは言わない（実際はプリセットとオプションがある）。言うのは公式の「opinionated by design」まで
+- 発表者が理解していない内部の話（CI で mago のバージョンが揺れた件・safe fix の回帰修正など）は話さない
+- 松尾さんの発表は **出典（タイトル・イベント・日付）を添えて** 紹介する。数字（120万行超を約30秒）は松尾さんの発表の数字として言う
+- guard の数字は **社内の検証値**。「検証では」と前置きし、置き換えが決まったとは言わない
+- php-cs-fixer と mago の速度比較は **ルールが完全には一致しない** ことを必ず添える
+
+---
+
+## 3. mago とは（一次情報: 公式サイト・GitHub）
+
+- 公式サイトのキャッチコピー: 「A PHP toolchain, _oxidized_.」 本文は「static analyzer, linter, and formatter for PHP, written in Rust」（https://mago.carthage.software/ → latest/en/。取得時点の最新は **1.62.0**）
+- GitHub の一行説明: 「An extremely fast PHP linter, formatter, and static analyzer, written in Rust.」（https://github.com/carthage-software/mago）
+- トップページの見出しは「Three tools, one binary」: **Analyze / Lint / Format** の3つ。ドキュメントのナビにはこれに加えて **Guard**（アーキテクチャのルール）がある
+- 機能（README）: 高速（Rust 製）、lint（カスタマイズ可能なルール）、静的解析、多くの lint の自動修正、整形、意味的チェックなど
+- 影響元（README の Inspirations）: **Clippy**（Rust の linter。網羅的な lint の考え方）、**OXC**（Rust で高速なツールチェーンを作る点）、**Hakana**（深い静的解析）
+- 謝辞（Acknowledgements）: PHP-CS-Fixer、Psalm、PHPStan、PHP_CodeSniffer
+- ライセンス: MIT と Apache-2.0 のデュアルライセンス
+- 開発の勢い（松尾さんの発表 22〜23枚目より）: 2024年12月に v0.0.1、2025年12月に v1.0.0。2026-05-09 時点で 1.26.0 → 2026-12 時点で 1.62.0
+
+### formatter の考え方（ツールの思想の話に使う）
+
+- 公式: **「The formatter is opinionated by design.」** 既定は PER-CS。プリセットで PSR-12・Laravel・Drupal を選べる（https://mago.carthage.software/latest/en/tools/formatter/overview）
+- 仕組み: 元の書式を捨て、構文木（CST）から規則どおりに出力し直す。Prettier・rustfmt・Black と同じやり方として紹介されている
+- プリセット（configuration-reference）: `default`（PER-CS）／`psr-12`／`laravel`（Laravel Pint の laravel プリセット）／`drupal`。プリセットに個別のオプションを重ねると、個別指定が優先される
+- PHP-CS-Fixer や Pint と **互換だとは書かれていない**（Pint は laravel プリセットの説明に名前が出るだけ）
+
+### guard（https://mago.carthage.software/latest/en/tools/guard/overview）
+
+- PHP プロジェクトのアーキテクチャの境界と構造の規約を強制する。公式の言い方では **deptrac や arkitect と同じ領域** を扱い、mago のパーサの上で同じバイナリとして動く
+- 2種類: perimeter（層の間の依存の向き）と structural（命名・修飾子・継承・属性など）
+- スライドでは「アーキテクチャテスト（Deptrac / PHPArkitect）」と併記する（Deptrac を使っている人が多いため）
+
+### analyzer のプラグイン
+
+- 公式ドキュメント（tools/analyzer/overview、extensions/analyzer/overview）には **Laravel への言及なし**
+- 拡張（PHP で書けるプラグイン）の仕組みはあり、フレームワークの動的な戻り値・マジックプロパティなどを補える。ただし公式の Laravel 用プラグインは無い（社内の評価時点、2026-11）
+
+### baseline（https://mago.carthage.software/latest/en/fundamentals/baseline）
+
+- いまある指摘をファイルに記録し、以降はそれを無視して **新しく入った指摘だけ** を報告する
+- 既存の指摘が多いプロジェクトへの導入や、ルールを段階的に厳しくする場面向けと公式に書かれている
+- loose（既定）: (ファイル, コード, メッセージ) ごとに件数で記録。行がずれても一致しやすい／strict: 行範囲まで記録
+
+---
+
+## 4. きっかけ: 松尾さんの発表
+
+- 発表: 松尾篤さん（サイボウズ）「**20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて**」
+- PHPカンファレンス香川2026 レギュラートーク（2026-05-09）
+- https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605
+- 内容（文字起こしより。スライド番号は文字起こしの番号）
+  - 22枚目: mago は「Rust で記述された PHP 向け開発支援ツール」。1つのバイナリで analyze・lint・format。非常に高速
+  - 24枚目: 120万行超のコードを試しに解析したところ **約30秒** で完了。一方で、今すぐ全面移行はせず、将来の候補・補完ツールとして検証中
+  - 26枚目の比較表: 実行速度は mago ◎、既存コードとの相性は「要検証」
+- 発表者（おさない）は、この 24枚目あたりの紹介をきっかけに、自社のプロダクトで試した
+- 松尾さんも「全面移行はせず、使えるかこれから検証」という温度感 → この LT の「試してみた」トーンとつながる
+
+---
+
+## 5. 導入したプロダクトと、入れたもの
+
+- 自社の **Laravel 製の API**（比較的小さめのコードベース。整形対象の PHP は約1,100ファイル）
+- 導入は 2026年7月（社内の導入 issue）
+- 導入前
+  - 整形: php-cs-fixer（PSR-12 ベースの設定）。**CI には入っておらず、手動で回すだけ**
+  - Laravel Pint: 入ってはいたが、設定ファイルもなく、どこからも呼ばれていなかった（事実上未使用）
+  - lint: 専用のツールは **なし**
+  - 静的解析: PHPStan＋Larastan（＋strict-rules など）
+- 導入後
+
+| | 導入前 | 導入後 |
+|---|---|---|
+| format | php-cs-fixer（手動のみ） | **mago format**（`psr-12` プリセット）。CI で毎 PR |
+| lint | なし | **mago lint**（Laravel・PHPUnit の統合を有効化）。CI で毎 PR |
+| 静的解析 | PHPStan＋Larastan | **そのまま**（mago analyze は試したが見送り） |
+| アーキテクチャテスト | PHPArkitect | そのまま（mago guard で置き換えを検証中） |
+
+---
+
+## 6. つまったところ①: format の差分が大量に出た
+
+- php-cs-fixer と mago format は **完全な互換ではない**。既存設定に一番近い `psr-12` プリセットを選んでも差分が出る
+- 既存コードへ format（と lint の安全な自動修正）を一括で適用したコミット: **698 ファイル変更、+4,361 / −5,443 行**
+- 一番わかりやすい例: **`declare(strict_types=1);` → `declare(strict_types = 1);`** が **650 ファイル**
+  - php-cs-fixer の表記と mago（psr-12 プリセット）の表記が違う
+- （※ この一括コミットには lint の safe fix も含まれる。「format だけで 698 ファイル」とは言わない。「整形と自動修正を一括で当てたら 698 ファイル」と言う）
+
+## 7. どう乗り越えたか: 規約をツールに合わせた
+
+- 二択だった: **ツールを既存の規約に寄せる** か、**規約をツールに合わせる** か
+- 選んだのは「規約をツールに合わせる」
+  - 理由1: 他のプロダクトと比べて **コードベースが比較的小さい**
+  - 理由2: ちょうど **リファクタリングのフェーズ** で、差分を受け入れやすかった
+- 一括の整形は **ロジック変更のない整形だけのコミット** に分けた（レビューしやすく、`git blame` で追いやすい）
+- ツールの思想とつながる: mago の formatter は「opinionated by design」で、元の書式を捨てて出し直す（Prettier・rustfmt と同じ）。gofmt・Prettier の文化と同じく「ツールが決めた形に寄せる」ほうが、ツールの良さを活かせる
+- 対比（社外では名前を出さない）: 社内の **より大きなプロダクト** では、整形は php-cs-fixer のまま、**lint だけ mago** を入れた。コードベースの大きさで判断が分かれた
+
+## 8. つまったところ②: lint の指摘が大量に出た
+
+- php-cs-fixer は整形ツールなので、lint の観点はもともと無かった → mago lint は **新しく増えたもの**
+- 対応
+  1. 機械的に直せるもの（safe fix）は `mago lint --fix` で自動修正
+  2. 残りは **baseline に退避**（`mago lint --generate-baseline`）。新しいコードだけを違反扱いにする
+  3. その後、baseline の指摘をリスクの低い順に少しずつ直した
+- 数字（baseline ファイルの `count` の合計）: 導入時 **870 件**（433 エントリ。safe fix で自動修正した **後に** 残った件数）→ 2026-11-30 時点 **8 件**（6 エントリ）
+  - 導入時に多かった指摘: `literal-named-argument` 155 エントリ、`strict-types` 49、`no-empty` 36、`excessive-parameter-list` 36 など
+  - 残っているのは `excessive-parameter-list`（引数が多すぎる）だけ。設計を変える必要があるもの
+- baseline の設定: `baseline-variant = "loose"`（行がずれても一致しやすい）
+
+---
+
+## 9. 結果: 速い
+
+### 手元での計測（2026-11-30）
+
+- 対象: 導入したプロダクトの既定ブランチのソース（app / config / database/factories / database/seeders / routes / tests）
+  - php-cs-fixer は約1,190ファイル、mago は約1,070ファイル（mago はテスト用フィクスチャを除外する設定のため少し少ない）
+- 環境: Apple M5（10コア）、PHP 8.5.12、php-cs-fixer 3.95.32、mago 1.52.0
+- 条件: キャッシュなし、各3回
+
+| コマンド | 1回目 | 2回目 | 3回目 | 平均 |
+|---|---|---|---|---|
+| php-cs-fixer（導入前の設定、1コア `--sequential`、`--dry-run --using-cache=no`） | 16.97s | 16.77s | 16.65s | **約16.8秒** |
+| php-cs-fixer（9コア並列、`check --using-cache=no`） | 3.90s | 3.43s | 3.45s | 約3.6秒 |
+| `mago format --check` | 0.16s | 0.11s | 0.11s | **約0.1秒** |
+| `mago lint` | 0.11s | 0.11s | 0.12s | **約0.1秒** |
+
+- 1コア同士で約150倍、相手が並列でも約30倍
+- ⚠️ **ルールは完全には一致しない**（導入前の php-cs-fixer 設定は `@PSR12:risky`・`@PHP80Migration:risky` などの risky ルールも含む）。スライドに注記する
+- 導入前の php-cs-fixer 設定には並列の指定がなかった → 当時の手動実行は 1コアの約17秒が実態に近い
+
+### CI（GitHub Actions、直近30回の成功した実行の平均。2026-11 時点）
+
+| ジョブ | 全体 | うちツール本体 | composer install |
+|---|---|---|---|
+| **mago**（format と lint） | **約14秒** | **format 1秒、lint 1秒未満** | 不要（mago 単体をインストール） |
+| PHPStan | 約34秒 | 約14秒 | 必要 |
+| Rector | 約31秒 | 約22秒 | 必要 |
+| PHPArkitect | 約24秒 | 約2秒 | 必要 |
+
+- mago のジョブの残りは checkout などの準備
+- → **1秒で終わるので、手動だった整形チェックを全 PR の必須チェックにできた**
+- （社内の評価より）lint の全量はおおよそ 0.25 秒。ルールを足しても CI の時間は実質変わらない
+
+---
+
+## 10. analyze は合わなかった（社内の評価、2026-11）
+
+- 速さ: 同じプロダクトで PHPStan（level 10）約22秒 → mago analyze 約6秒。**約4倍速い**
+- しかし、PHPStan ではほぼ指摘のないコードに、mago analyze は **数千件規模** の指摘を出した（件数はスライドに出さない）
+  - 大半はテストコード側
+- 主な原因
+  - **Larastan 相当がない** → Eloquent のマジックプロパティ・マジックメソッドを理解できず、`mixed` が連鎖する
+  - **Pest** のクロージャの中の `$this` を理解できない
+- PHPStan の拡張（Larastan・strict-rules・phpstan-phpunit など）は **読み込めない**
+  - strict-rules は「偽陽性の原因」ではなく「同等の検査が足りない」側の話（混ぜて言わない）
+- 公式の Laravel 用の解析プラグインは無い。第三者の laramago はあるが、扱える範囲は一部
+- 本物らしい指摘も少しはあった → 「ほとんどが誤検知」と言う（「全部が誤検知」とは言わない）
+- 判断: **mago analyze は入れない。型チェックは PHPStan＋Larastan に任せる**。公式の Laravel プラグインが出たら再評価
+
+## 11. guard を検証中（社内の評価、2026-11）
+
+- アーキテクチャテスト（PHPArkitect）を mago guard に置き換えられるかを検証
+- このプロダクトでは、ルール 24 本を **全部 guard で書けた**（違反 0 件で一致。わざと違反したファイルも検出できた）
+- 実行時間: PHPArkitect 約3秒 → guard 約0.05秒
+- 注意点: 名前の大文字・小文字を区別しない、「この名前空間に置いてはいけない」は回りくどい書き方になる、など
+- guard で書けないルールは、PHP で書く linter 拡張で補える（社内の別プロダクトで試作）
+- **置き換えるかはまだ決めていない**
+
+---
+
+## 12. 未確認・登壇前に確認すること
+
+- [ ] 発表日・イベント名（フォルダ名・タイトルスライド）
+- [ ] 自己紹介の箇条書き（所属をどこまで出すか）
+- [ ] 松尾さんのスライドの紹介の仕方（スクリーンショットを使うなら、引用の範囲と出典の明記）
+- [ ] 速度の数字を本番前に取り直すか（mago のバージョンが上がっている）
+- [ ] 社内の数字（CI・guard・baseline）を社外で出してよいか、念のためチームに確認
+
+---
+
+## 参照した公式ドキュメント・資料
+
+- mago 公式サイト: https://mago.carthage.software/
+- mago GitHub: https://github.com/carthage-software/mago
+- Formatter overview: https://mago.carthage.software/latest/en/tools/formatter/overview
+- Formatter configuration reference: https://mago.carthage.software/latest/en/tools/formatter/configuration-reference
+- Guard overview: https://mago.carthage.software/latest/en/tools/guard/overview
+- Analyzer overview: https://mago.carthage.software/latest/en/tools/analyzer/overview
+- Analyzer plugins: https://mago.carthage.software/latest/en/extensions/analyzer/overview
+- Baseline: https://mago.carthage.software/latest/en/fundamentals/baseline
+- 松尾篤「20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて」（PHPカンファレンス香川2026）: https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605
+
+## 社内の一次情報（社外には出さない。ここには場所だけ書く）
+
+- 導入 issue と、その子 issue（2026-07）
+- lint のルールを広げた issue（AI レビューの機械的な観点を CI へ移したもの）
+- mago analyze と PHPStan の比較の issue（2026-11、結論: 入れない）
+- mago guard と PHPArkitect の比較の issue（2026-11、open）
+- 計測: 手元の計測（2026-11-30）、CI のジョブ時間（GitHub Actions の API で直近30回を集計）
