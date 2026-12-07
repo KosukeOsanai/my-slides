@@ -13,7 +13,13 @@ style: |
   .sum { font-size: 40px; line-height: 1.7; text-align: center; }
   .sum code { font-size: 34px; }
   .big { font-size: 64px; font-weight: 800; color: var(--color-accent); text-align: center; margin: 12px 0; }
-  .diff { font-size: 34px; text-align: center; }
+  /* format の差分パターンをカードで並べる */
+  .pats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin-top: 10px; }
+  .pats .pat { border: 2px solid var(--color-accent); border-radius: 12px; padding: 8px 16px; }
+  .pats .pat.wide { grid-column: 1 / 3; }
+  .pats .label { font-size: 22px; font-weight: 800; color: var(--color-accent); }
+  .pats .cnt { font-size: 18px; color: var(--color-muted); font-weight: 600; margin-left: 8px; }
+  .pats pre { font-size: 18px; margin: 6px 0 0; }
   /* 2つの選択肢を左右のカードで並べる */
   .qs { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; margin-top: 24px; }
   .qs .q { border: 2px solid var(--color-accent); border-radius: 16px; padding: 24px 28px; text-align: left; }
@@ -86,12 +92,11 @@ YYYY/MM/DD イベント名（TODO）
 
 ---
 
-# つまったところ①：format の差分
+# つまったところ①：php-cs-fixer と同じにならない
 
-* php-cs-fixer と mago format は **完全な互換ではない**
-  * 一番近い `psr-12` プリセットでも差分が出る
-
-<div class="diff">
+<div class="pats">
+<div class="pat">
+<div class="label">① declare の空白 <span class="cnt">ほぼ全ファイル</span></div>
 
 ```diff
 - declare(strict_types=1);
@@ -99,12 +104,35 @@ YYYY/MM/DD イベント名（TODO）
 ```
 
 </div>
+<div class="pat">
+<div class="label">② 末尾カンマが消える <span class="cnt">約360ファイル</span></div>
 
-* これだけで **650 ファイル**
-* 整形と自動修正を一括で当てたら **698 ファイル** が変わった
+```diff
+  public function __construct(
+-     public readonly string $name,
++     public readonly string $name
+  ) {}
+```
+
+</div>
+<div class="pat wide">
+<div class="label">③ 改行を行の長さで決め直す <span class="cnt">短ければ1行に・長ければ展開</span></div>
+
+```diff
+- event(new MessageSent(
+-     userId: $userId,
+-     success: true
+- ));
++ event(new MessageSent(userId: $userId, success: true));
+```
+
+</div>
+</div>
+
+<span class="note">`psr-12` プリセットでも差分が出る。一括で当てたら 698 ファイルが変わった（①②の件数は mago 1.42 での再現値）</span>
 
 <!--
-〜1:55 コードを指して一拍置く。698 は「整形と自動修正を一括で当てた」数字。「format だけで 698」とは言わない。
+〜2:05 ①②③を指しながら。①はほぼ全ファイル、②は約360ファイル。698 は「整形と自動修正を一括で当てた」数字。「format だけで 698」とは言わない。末尾カンマが消える理由（プリセットの仕様か）は未確認なので言わない。
 -->
 
 ---
@@ -122,7 +150,7 @@ YYYY/MM/DD イベント名（TODO）
 * 社内の大きなプロダクトでは **lint だけ** mago にした
 
 <!--
-〜2:35 二択を見せてから B を選んだと言う。整形だけのコミットに分けたことも口頭で添える。大きなプロダクトの名前は出さない。
+〜2:45 二択を見せてから B を選んだと言う。整形だけのコミットに分けたことも口頭で添える。大きなプロダクトの名前は出さない。
 -->
 
 ---
@@ -139,7 +167,7 @@ YYYY/MM/DD イベント名（TODO）
 <span class="sub" style="text-align: center;">baseline に退避した指摘を、少しずつ直した（2026/11 時点）</span>
 
 <!--
-〜3:05 870 は「自動修正のあとに残った件数」。残る 8 件は引数が多すぎる（設計を変えないと直らない）もの。
+〜3:15 870 は「自動修正のあとに残った件数」。残る 8 件は引数が多すぎる（設計を変えないと直らない）もの。
 -->
 
 ---
@@ -159,7 +187,7 @@ YYYY/MM/DD イベント名（TODO）
 <span class="note">Apple M5・php-cs-fixer 3.95・mago 1.52。ルールは完全には一致しないため単純比較ではない</span>
 
 <!--
-〜3:50 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
+〜4:00 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
 -->
 
 ---
@@ -175,7 +203,7 @@ YYYY/MM/DD イベント名（TODO）
   * Laravel のプロダクトには、今はまだ合わなかった
 
 <!--
-〜4:25 具体的な件数は言わない。「使えない」ではなく「Laravel には今はまだ合わなかった」。
+〜4:35 具体的な件数は言わない。「使えない」ではなく「Laravel には今はまだ合わなかった」。
 -->
 
 ---
@@ -190,7 +218,7 @@ YYYY/MM/DD イベント名（TODO）
 * 置き換えるかは **まだ決めていない**
 
 <!--
-〜4:45 押していたら数字だけ見せて流す。「検証では」を必ず付ける。
+〜4:55 押していたら数字だけ見せて流す。「検証では」を必ず付ける。
 -->
 
 ---
@@ -208,7 +236,7 @@ analyze は Laravel では **まだ様子見**<br>
 </div>
 
 <!--
-〜5:00 間を取って。ありがとうございました。
+〜5:10 間を取って。ありがとうございました。
 -->
 
 ---
@@ -246,5 +274,5 @@ analyze は Laravel では **まだ様子見**<br>
 </div>
 
 <!--
-〜5:05 「mago 触ってる方、ぜひ話しかけてください」
+〜5:15 「mago 触ってる方、ぜひ話しかけてください」
 -->
