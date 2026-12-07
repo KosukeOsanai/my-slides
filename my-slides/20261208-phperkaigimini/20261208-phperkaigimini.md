@@ -294,6 +294,8 @@ format と lint は **入れてよかった**<br>
 analyze は Laravel では **まだ様子見**<br>
 まずは手元で一度 `mago format --check`
 
+</div>
+
 ---
 
 <!-- _class: profile -->
