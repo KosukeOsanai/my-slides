@@ -150,10 +150,31 @@
 ## 8. つまったところ②: lint の指摘が大量に出た
 
 - php-cs-fixer は整形ツールなので、lint の観点はもともと無かった → mago lint は **新しく増えたもの**
-- 対応
-  1. 機械的に直せるもの（safe fix）は `mago lint --fix` で自動修正
+
+### 自動修正の安全度（公式。https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options 、1.65.1 時点）
+
+| 安全度 | フラグ | 公式の説明 |
+|---|---|---|
+| safe | `--fix` | safe な修正をすべて当てる。**`--fix` だけなら safe しか当たらない** |
+| potentially-unsafe | `--potentially-unsafe` | 「Less risky than unsafe but still worth a quick review.」 |
+| unsafe | `--unsafe` | 「These may alter behaviour and need review.」 |
+
+- 自動修正のない指摘もある（linter overview は「Most issues ship with an automatic fix」＝大半は修正つき）
+- **安全度と「指摘のレベル」は別の軸**。レベル（error / warning / help / note）は指摘の重さで、`--minimum-fail-level`（既定 error）以上で CI が落ちる。ルールごとに `mago.toml` の `level` で変えられる（https://mago.carthage.software/latest/en/tools/linter/configuration-reference）
+- **baseline に入れられる指摘に制限はない**。`--generate-baseline` は見つかった指摘をすべて記録する（baseline のページ）。「動作に影響しない指摘は baseline に入れられない」は誤り（発表者の当初の理解。2026-12-07 に確認して訂正）
+
+### 導入時の実際（mago 1.42 で導入直前のコードに再現。2026-12-07）
+
+- format を当てたあとの lint の指摘: **1,342 件**（error 275 / warning 663 / help 203 / note 201）
+  - 自動修正つき **760 件（すべて safe）**、potentially-unsafe・unsafe は **0 件**、自動修正なし **582 件**
+  - 自動修正なしで多いもの: `literal-named-argument` 249、`no-empty` 111、`excessive-parameter-list` 47、`no-else-clause` 40
+- `mago lint --fix` を当てたあとに残った件数を baseline に入れた → 再現では 874 件・435 エントリ（実際の baseline は 870 件・433 エントリで、ほぼ一致）
+  - 残ったものの大半は自動修正なし。ただし `strict-types` 49・`assertion-style` 165 など、safe の修正がついているのに 1.42 の `--fix` で直りきらなかったものも残った（理由は未確認。スライドでは触れない）
+- 対応の流れ
+  1. safe な修正は `mago lint --fix` で **その場で一括適用**
   2. 残りは **baseline に退避**（`mago lint --generate-baseline`）。新しいコードだけを違反扱いにする
-  3. その後、baseline の指摘をリスクの低い順に少しずつ直した
+  3. その後、baseline の指摘を **リスクの低い順に** 手で直した。リスクの段階（🟢 構文の機械的な置換 / 🟡 意味が変わりうる / 🔴 設計の変更）は **チーム独自の分類** で、mago の安全度とは別
+- スライドで「potentially-unsafe と unsafe を baseline に入れた」とは言わない（0 件だったため）
 - 数字（baseline ファイルの `count` の合計）: 導入時 **870 件**（433 エントリ。safe fix で自動修正した **後に** 残った件数）→ 2026-11-30 時点 **8 件**（6 エントリ）
   - 導入時に多かった指摘: `literal-named-argument` 155 エントリ、`strict-types` 49、`no-empty` 36、`excessive-parameter-list` 36 など
   - 残っているのは `excessive-parameter-list`（引数が多すぎる）だけ。設計を変える必要があるもの

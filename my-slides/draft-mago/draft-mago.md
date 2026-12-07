@@ -10,6 +10,8 @@ style: |
   section.refs li { margin: 0.2em 0; word-break: break-all; }
   table { font-size: 26px; }
   td:first-child, th:first-child { white-space: nowrap; }
+  .safety td:nth-child(2) { white-space: nowrap; }
+  .safety table { font-size: 24px; }
   .sum { font-size: 40px; line-height: 1.7; text-align: center; }
   .sum code { font-size: 34px; }
   .big { font-size: 64px; font-weight: 800; color: var(--color-accent); text-align: center; margin: 12px 0; }
@@ -87,7 +89,7 @@ YYYY/MM/DD イベント名（TODO）
 | アーキテクチャ | PHPArkitect | そのまま（guard を検証中） |
 
 <!--
-〜1:25 「整形は CI に入っていなかった」をはっきり言う（8枚目の伏線）。
+〜1:25 「整形は CI に入っていなかった」をはっきり言う（9枚目の伏線）。
 -->
 
 ---
@@ -155,19 +157,44 @@ YYYY/MM/DD イベント名（TODO）
 
 ---
 
-# つまったところ②：lint の指摘
+# つまったところ②：lint の指摘が大量に出る
 
-* lint は **新しく増えた** → 既存コードに指摘が大量に出る
-* 機械的に直せるものは `mago lint --fix` で自動修正
-* 残りは **baseline** に退避
+lint は **新しく増えた** ので、既存のコードに指摘が大量に出る<br>ルールの指摘に **自動修正が付く** ことがあり、その修正に **安全度** がある
+
+<div class="safety">
+
+| 修正の安全度 | 当てるフラグ | 公式の説明 |
+|---|---|---|
+| **safe** | `--fix`（既定） | safe な修正をすべて当てる |
+| potentially-unsafe | `--potentially-unsafe` | unsafe より低リスクだが要確認 |
+| unsafe | `--unsafe` | 挙動が変わりうる。レビューが必要 |
+
+</div>
+
+* 自動修正が **付かない** 指摘もある（人が判断して直す）
+
+<span class="note">出典: mago 公式ドキュメント「Reporting and fixing options」</span>
+
+<!--
+〜3:15 3段階をざっと。「safe だけが既定で当たる」「下に行くほど挙動が変わるリスクがある」「そもそも自動修正がないものもある」の3点だけ言う。
+-->
+
+---
+
+# どう対応したか：safe は即適用、残りは baseline
+
+* **safe** は `mago lint --fix` で **その場で一括適用**
+  * 1,342 件中 760 件に safe な修正（potentially-unsafe・unsafe は 0 件）
+* 自動で直せない指摘は **baseline** に退避
   * いまある指摘を記録し、**新しく増えた指摘だけ** を違反にする
+* baseline は **リスクの低い順に** 手でリファクタリング
 
 <div class="big">870 件 → 8 件</div>
 
-<span class="sub" style="text-align: center;">baseline に退避した指摘を、少しずつ直した（2026/11 時点）</span>
+<span class="note" style="display:block; text-align: center;">baseline の件数の推移（2026/11 時点）。1,342・760 は mago 1.42 での再現値</span>
 
 <!--
-〜3:15 870 は「自動修正のあとに残った件数」。残る 8 件は引数が多すぎる（設計を変えないと直らない）もの。
+〜3:45 870 は「自動修正のあとに残った件数」。中身の大半は自動修正がないもの（名前付き引数、空チェック、引数が多すぎる など）。残る 8 件は引数が多すぎる（設計を変えないと直らない）もの。「potentially-unsafe と unsafe を baseline に入れた」とは言わない（0 件だったため）。
 -->
 
 ---
@@ -187,7 +214,7 @@ YYYY/MM/DD イベント名（TODO）
 <span class="note">Apple M5・php-cs-fixer 3.95・mago 1.52。ルールは完全には一致しないため単純比較ではない</span>
 
 <!--
-〜4:00 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
+〜4:30 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
 -->
 
 ---
@@ -203,7 +230,7 @@ YYYY/MM/DD イベント名（TODO）
   * Laravel のプロダクトには、今はまだ合わなかった
 
 <!--
-〜4:35 具体的な件数は言わない。「使えない」ではなく「Laravel には今はまだ合わなかった」。
+〜5:05 具体的な件数は言わない。「使えない」ではなく「Laravel には今はまだ合わなかった」。
 -->
 
 ---
@@ -218,7 +245,7 @@ YYYY/MM/DD イベント名（TODO）
 * 置き換えるかは **まだ決めていない**
 
 <!--
-〜4:55 押していたら数字だけ見せて流す。「検証では」を必ず付ける。
+〜5:25 押していたら数字だけ見せて流す。「検証では」を必ず付ける。
 -->
 
 ---
@@ -236,7 +263,7 @@ analyze は Laravel では **まだ様子見**<br>
 </div>
 
 <!--
-〜5:10 間を取って。ありがとうございました。
+〜5:40 間を取って。ありがとうございました。
 -->
 
 ---
@@ -253,6 +280,7 @@ analyze は Laravel では **まだ様子見**<br>
 * Baseline https://mago.carthage.software/latest/en/fundamentals/baseline
 * Analyzer https://mago.carthage.software/latest/en/tools/analyzer/overview
 * Guard https://mago.carthage.software/latest/en/tools/guard/overview
+* Reporting and fixing options（自動修正の安全度） https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options
 
 ---
 
@@ -274,5 +302,5 @@ analyze は Laravel では **まだ様子見**<br>
 </div>
 
 <!--
-〜5:15 「mago 触ってる方、ぜひ話しかけてください」
+〜5:45 「mago 触ってる方、ぜひ話しかけてください」
 -->
