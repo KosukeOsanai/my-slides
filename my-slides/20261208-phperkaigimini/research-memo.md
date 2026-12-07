@@ -68,6 +68,15 @@
 
 ---
 
+### 公式のベンチマークと「1つのバイナリ・1つの設定」（2026-12-07 確認）
+
+- Benchmarks（https://mago.carthage.software/latest/en/ の §02）: 「Measured against WordPress on the latest stable release of every tool.」。「×」は一番遅い比較対象が mago の何倍遅いか
+  - スライドに載せたのは 2026-10-11 更新の表（発表者のスクリーンショット）: 静的解析 mago 0.74s / Phan 115s / Psalm 51.9s（×155）、lint 0.33s / PHPCS 67.6s / PHP-CS-Fixer 59.9s（×206）、format 0.33s / Pretty PHP 28.2s（×86）
+  - 表は自動で更新される。2026-12-06 更新の時点では 静的解析 0.79s / Phan 106s、lint 0.31s / PHPCS 58.7s、format 0.24s / Pretty PHP 29.6s
+  - 松尾さんの発表（22枚目）の表は 2026-04-15 更新で、値が違う（×45・×29・×56）。混ぜない
+- 1つのバイナリ: 公式サイトの導入手順「Install. One command. No PHP runtime required. Single static binary.」。見出しは「Three tools, one binary」
+- 1つの設定: Configuration（https://mago.carthage.software/latest/en/guide/configuration/）「Mago reads its configuration from a single file, typically `mago.toml` in your project root.」。`mago.{toml,yaml,yml,json}` も読める
+
 ## 4. きっかけ: 松尾さんの発表
 
 - 発表: 松尾篤さん（サイボウズ）「**20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて**」
@@ -139,6 +148,40 @@
   - ②の理由（`psr-12` プリセットの仕様か）は確認していない。スライドでも理由は言わない
   - 現在の mago（1.62）では結果が変わっている可能性がある
 
+### ① declare の空白は psr-12 プリセットのバグだった（2026-12-07 確認）
+
+- PSR-12 の 3章: 「Declare statements MUST contain no spaces and MUST be exactly `declare(strict_types=1)`」（https://www.php-fig.org/psr/psr-12/）
+- mago 1.42.0（導入時）の `crates/formatter/src/presets.rs` では、psr-12 プリセットの `space_around_assignment_in_declare` が `true` だった。設定項目そのものは 1.42.0 にもあった
+- 2026-10-02 に、社外の人が mago の issue #2416「PSR-12 preset incorrectly sets space-around-assignment-in-declare」を報告（https://github.com/carthage-software/mago/issues/2416 ）
+- 2026-10-03 の **1.51.1** で修正。リリースノート「PSR-12 declarations: removes spaces around `=` in `declare` statements. (#2416)」
+- 社内では、そのあと mago.toml に `space-around-assignment-in-declare = true` を書き足して、スペースありの書き方を固定している（2026-11-25 のコミット）
+- LT で PSR-12 との関係に触れるのは **①だけ**。②〜⑧ は PSR-12 が決めていない箇所が多く、どれが準拠でどれが設定で変えられたかを壇上で言うと不正確になりやすいので触れない（catch の `A|B` は PSR-12 の例と違うが、数ファイルなので扱わない）
+- 「mago は PSR-12 に準拠していない」「設定ができないから規約を合わせた」とは言わない。formatter の設定項目は約100あり（`mago config --show formatter`、1.45）、②の末尾カンマにも `trailing-comma` がある
+
+### 設定を調整したら差分はどこまで消えたか（2026-12-07 再現）
+
+- 条件: 導入直前のコード → 導入前の設定の php-cs-fixer（3.95.33）→ mago 1.42.0 の `mago format`。psr-12 プリセットに設定を重ねて、変わるファイル数を数えた
+- 導入時に使えた設定だけを使った（1.42.0 と 1.65.1 の設定項目の差は `preserve_breaking_pipe_expression` の1つだけ）
+
+| 設定 | 変わるファイル |
+|---|---|
+| psr-12 プリセットのみ（導入時と同じ） | 699 |
+| ＋ `space-around-assignment-in-declare = false` | 482 |
+| ＋ `trailing-comma = true` | 370 |
+| ＋ `preserve-breaking-*` 系・括弧を残す・`fn (` の空白・`break-promoted-properties-list = false` | **323**（最小） |
+| 上の設定で `trailing-comma = false` にした場合 | 450 |
+
+- 最小の 323 ファイルの内訳: 末尾カンマ（＋空白・改行）だけの差 231、空白・改行・インデントだけの差 65（config のコメントのインデント 16 ファイルを含む）、それ以外 27（match や use の間の空行が消える、`string|null` → `?string` など）
+- **末尾カンマは設定では保てなかった**。導入前のコードは末尾カンマが混在していた（複数行の閉じ括弧の前にカンマあり 971 か所・なし 517 か所、両方が混ざるファイルが 123）。mago の `trailing-comma` は「付ける / 付けない」の二択で、元の書き方を残す設定は無い。`true` なら約230ファイルに足し、`false` なら約360ファイルから消す
+- `null-type-hint` も同様に、`?Type` と `Type|null` が混在していたため、どちらに寄せても差分が出る（`null_pipe` にすると差分のあるファイルは増えた）
+- 数字は再現環境の値。実際の導入時のコミットとは一致しない
+- PSR-12 と PER-CS の末尾カンマ（php-fig.org で確認）
+  - PSR-12: 末尾カンマのルールは無い。4.5・4.7章の複数行の例は、最後の要素にカンマが付いていない
+  - PER Coding Style 3.1 の 2.6章「Trailing commas」: 「If the list is split across multiple lines, then the last item MUST have a trailing comma.」（1行なら付けない）。冒頭で PSR-12 を「extends, expands and replaces」と書いている
+  - mago のプリセットもこれに沿う: default（PER-CS）は `trailing_comma = true`、psr-12 は `false`（1.42.0 の presets.rs）
+  - 導入時は「既存の php-cs-fixer の設定（PSR-12 ベース）に一番近い」として psr-12 を選んだので、カンマが消える側になった。default を選んでいれば末尾カンマの差分は減った可能性がある（プリセットごと変えた試算はしていない）
+- スライドでは使わない（壇上で言うと不正確になりやすい。発表者の理解用）
+
 ## 7. どう乗り越えたか: 規約をツールに合わせた
 
 - 二択だった: **ツールを既存の規約に寄せる** か、**規約をツールに合わせる** か
@@ -168,15 +211,18 @@
 ### 導入時の実際（mago 1.42 で導入直前のコードに再現。2026-12-07）
 
 - format を当てたあとの lint の指摘: **1,342 件**（error 275 / warning 663 / help 203 / note 201）
-  - 自動修正つき **760 件（すべて safe）**、potentially-unsafe・unsafe は **0 件**、自動修正なし **582 件**
+  - 自動修正つき 760 件の内訳: **safe 467 件**、**potentially-unsafe 293 件**、unsafe **0 件**。自動修正なし **582 件**
+  - ※ 当初「760 件すべて safe、potentially-unsafe は 0 件」と書いていたのは集計の誤り（2026-12-07 に JSON の `safety` を数え直して訂正）
   - 自動修正なしで多いもの: `literal-named-argument` 249、`no-empty` 111、`excessive-parameter-list` 47、`no-else-clause` 40
 - `mago lint --fix` を当てたあとに残った件数を baseline に入れた → 再現では 874 件・435 エントリ（実際の baseline は 870 件・433 エントリで、ほぼ一致）
-  - 残ったものの大半は自動修正なし。ただし `strict-types` 49・`assertion-style` 165 など、safe の修正がついているのに 1.42 の `--fix` で直りきらなかったものも残った（理由は未確認。スライドでは触れない）
+  - 残った 874 件の内訳: 自動修正なし 577、**potentially-unsafe 293**（`assertion-style` 165・`strict-assertions` 74・`strict-types` 49・`strict-behavior` 4・`prefer-first-class-callable` 1）、safe 4（`prefer-static-closure`）
+  - `strict-types` や `assertion-style` が `--fix` で直らなかったのは、修正が potentially-unsafe だったから（`--fix` だけでは safe しか当たらない）
+  - PR の記録（「Unsafe と Potentially Unsafe が対象」）と合う。正確には unsafe は 0 件で、baseline に入ったのは potentially-unsafe と自動修正なし
 - 対応の流れ
   1. safe な修正は `mago lint --fix` で **その場で一括適用**
   2. 残りは **baseline に退避**（`mago lint --generate-baseline`）。新しいコードだけを違反扱いにする
   3. その後、baseline の指摘を **リスクの低い順に** 手で直した。リスクの段階（🟢 構文の機械的な置換 / 🟡 意味が変わりうる / 🔴 設計の変更）は **チーム独自の分類** で、mago の安全度とは別
-- スライドで「potentially-unsafe と unsafe を baseline に入れた」とは言わない（0 件だったため）
+- スライドでは「potentially-unsafe と自動修正なしを baseline に入れた」と言う。unsafe は 0 件なので「unsafe を baseline に入れた」とは言わない
 - 数字（baseline ファイルの `count` の合計）: 導入時 **870 件**（433 エントリ。safe fix で自動修正した **後に** 残った件数）→ 2026-11-30 時点 **8 件**（6 エントリ）
   - 導入時に多かった指摘: `literal-named-argument` 155 エントリ、`strict-types` 49、`no-empty` 36、`excessive-parameter-list` 36 など
   - 残っているのは `excessive-parameter-list`（引数が多すぎる）だけ。設計を変える必要があるもの
