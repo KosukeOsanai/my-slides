@@ -133,6 +133,23 @@ Laravel製のAPI（比較的小さめのコードベース）
 -->
 
 ---
+# 結果：速度向上に寄与
+
+| 同じコードに流す（キャッシュなし） | 時間 |
+|---|---|
+| php-cs-fixer（導入前の設定・1コア） | 約 16.8 秒 |
+| `mago format --check` | **約 0.1 秒** |
+| `mago lint` | **約 0.1 秒** |
+
+* CI でも mago のジョブは約14秒、**本体は約1秒**
+
+<span class="note">※ルールは完全には一致しないため単純比較ではない</span>
+
+<!--
+〜4:30 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
+-->
+
+---
 
 # format を移したら：php-cs-fixer と同じにならない
 
@@ -147,8 +164,7 @@ Laravel製のAPI（比較的小さめのコードベース）
 
 </div>
 
-* 一括で当てたら **698 ファイル** が変わった
-  * うち **650 ファイル** にこの declare の差分
+* formatterを当てたら650 ファイルにdeclare の差分
 
 <!--
 〜2:05 declare の差分だけ見せる。698 は「整形と自動修正を一括で当てた」数字。「format だけで 698」とは言わない。バグだったことはここではまだ言わない（10枚目のオチ）。末尾カンマや改行など、ほかの差分には触れない（PSR-12 との関係が説明しにくく、不正確になりやすいため）。
@@ -158,15 +174,10 @@ Laravel製のAPI（比較的小さめのコードベース）
 
 # どう乗り越えたか：規約をツールに合わせた
 
-<div class="qs">
-  <div class="q"><div class="label">A. ツールを規約に寄せる</div><div class="text">既存の書き方を守る<br>設定で mago を近づける</div></div>
-  <div class="q on"><div class="label">B. 規約をツールに合わせる ✔</div><div class="text">mago の出力を<br>新しい規約にする</div></div>
-</div>
-
-* mago の formatter は「**opinionated by design**」（公式）
-  * 元の書式を捨てて出し直す（Prettier・rustfmt と同じ）
-* できた理由：コードベースが小さめ・**リファクタのフェーズ** だった
-* 社内の大きなプロダクトでは **lint だけ** mago にした
+* 「規約をツールに合わせる」方針で対応した。
+* mago の formatter は「opinionated by design」（公式）
+  * 元の書式を捨てて出し直す
+* できた理由：コードベースが小さめ・リファクタリングのフェーズだった
 
 <!--
 〜2:35 二択を見せてから B を選んだと言う。整形だけのコミットに分けたことも口頭で添える。大きなプロダクトの名前は出さない。「設定ができなかったから」とは言わない。
@@ -184,7 +195,6 @@ Laravel製のAPI（比較的小さめのコードベース）
 * PSR-12：declare は **スペースなし** で `declare(strict_types=1)`
 * psr-12 プリセットの設定が **真反対** になっていた
 * 導入の3か月後、**1.51.1 で修正**（mago の issue #2416）
-* うちは合わせたばかりなので… 設定でスペースありに固定中
 
 <!--
 〜2:50 オチ。「規約をツールに合わせたら、合わせた先がバグだった」。笑いを待たずに次へ。②③が PSR-12 に合っているかには触れない。
@@ -241,26 +251,6 @@ Laravel製のAPI（比較的小さめのコードベース）
 
 ---
 
-# 結果：速い
-
-| 同じコードに流す（キャッシュなし） | 時間 |
-|---|---|
-| php-cs-fixer（導入前の設定・1コア） | 約 16.8 秒 |
-| php-cs-fixer（9コア並列） | 約 3.6 秒 |
-| `mago format --check` | **約 0.1 秒** |
-| `mago lint` | **約 0.1 秒** |
-
-* CI でも mago のジョブは約14秒、**本体は約1秒**
-* → 手動だった整形チェックを **全 PR で必須** にできた
-
-<span class="note">Apple M5・php-cs-fixer 3.95・mago 1.52。ルールは完全には一致しないため単純比較ではない</span>
-
-<!--
-〜4:30 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
--->
-
----
-
 # analyze は合わなかった
 
 * 速さは PHPStan の **約4倍**
@@ -303,30 +293,6 @@ Laravel製のAPI（比較的小さめのコードベース）
 format と lint は **入れてよかった**<br>
 analyze は Laravel では **まだ様子見**<br>
 まずは手元で一度 `mago format --check`
-
-</div>
-
-<!--
-〜5:40 持ち帰りを読んで、自己紹介へ進む。お礼は最後の自己紹介で。
--->
-
----
-
-<!-- _class: refs -->
-
-# References
-
-* 松尾篤「20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて」PHPカンファレンス香川2026<br>https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605
-* mago 公式サイト https://mago.carthage.software/
-* mago GitHub https://github.com/carthage-software/mago
-* Formatter https://mago.carthage.software/latest/en/tools/formatter/overview
-* Formatter の設定（プリセット） https://mago.carthage.software/latest/en/tools/formatter/configuration-reference
-* Baseline https://mago.carthage.software/latest/en/fundamentals/baseline
-* Analyzer https://mago.carthage.software/latest/en/tools/analyzer/overview
-* Guard https://mago.carthage.software/latest/en/tools/guard/overview
-* Reporting and fixing options（自動修正の安全度） https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options
-* Extensions（ワーカー） https://mago.carthage.software/latest/en/extensions/overview
-* pun https://punphp.com/docs
 
 ---
 
