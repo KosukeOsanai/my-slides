@@ -1,8 +1,8 @@
-# 調査メモ — mago 導入事例 LT（仮フォルダ `draft-mago`）
+# 調査メモ — mago 導入事例 LT（`20261208-phperkaigimini`）
 
-発表タイトル（仮）: **PHP のプロダクトに mago を入れてみた 〜速さと、合わせ方と、見送ったもの〜**
-持ち時間: 5分（少し詰め気味で可）／ 社外向け
-発表日・イベント名: **未定**（決まったらフォルダ名を `YYYYMMDD-イベント名` に変え、タイトルスライドを直す）
+発表タイトル: **PHP のプロダクトに mago を入れてみた 〜速さと、合わせ方と、見送ったもの〜**
+持ち時間: 5分（PHPerKaigi mini の LT 枠。少し詰め気味で可）／ 社外向け
+発表日・イベント名: **2026/12/08 PHPerKaigi mini #7**（現地・東京日本橋タワー。20:20 から LT 6本）
 
 > ⚠️ このリポジトリは **public**。社内の issue 番号・private リポ名・社内のファイル名・社内の Slack などは、このメモにもスライドにも書かない。
 > 社内の根拠は「社内の導入 issue」「社内の評価（2026-11）」のように書き、一次情報は社内で確認する。
@@ -98,7 +98,9 @@
 | format | php-cs-fixer（手動のみ） | **mago format**（`psr-12` プリセット）。CI で毎 PR |
 | lint | なし | **mago lint**（Laravel・PHPUnit の統合を有効化）。CI で毎 PR |
 | 静的解析 | PHPStan＋Larastan | **そのまま**（mago analyze は試したが見送り） |
-| アーキテクチャテスト | PHPArkitect | そのまま（mago guard で置き換えを検証中） |
+| アーキテクチャテスト | Deptrac | PHPArkitect（mago とは別に移行）。mago guard で置き換えを検証中 |
+
+- アーキテクチャテストの経緯（mago とは別の流れ）: mago 導入時（2026-07-13）は **Deptrac** → 2026-07-16 に Deptrac をやめて Pest の arch テストへ → 2026-08-20 に PHPArkitect を導入 → 現在は PHPArkitect のみ
 
 ---
 
@@ -231,20 +233,39 @@
 - 本物らしい指摘も少しはあった → 「ほとんどが誤検知」と言う（「全部が誤検知」とは言わない）
 - 判断: **mago analyze は入れない。型チェックは PHPStan＋Larastan に任せる**。公式の Laravel プラグインが出たら再評価
 
-## 11. guard を検証中（社内の評価、2026-11）
+## 11. 今後の展望（スライド11枚目）
+
+3つとも「検証中・検討中」。置き換えが決まったとは言わない。
+
+### guard を検証中（社内の評価、2026-11）
 
 - アーキテクチャテスト（PHPArkitect）を mago guard に置き換えられるかを検証
 - このプロダクトでは、ルール 24 本を **全部 guard で書けた**（違反 0 件で一致。わざと違反したファイルも検出できた）
 - 実行時間: PHPArkitect 約3秒 → guard 約0.05秒
 - 注意点: 名前の大文字・小文字を区別しない、「この名前空間に置いてはいけない」は回りくどい書き方になる、など
-- guard で書けないルールは、PHP で書く linter 拡張で補える（社内の別プロダクトで試作）
 - **置き換えるかはまだ決めていない**
+
+### ワーカー（拡張）の活用
+
+- mago の拡張は、mago が外部のプログラムを **ワーカー（別プロセス）** として起動し、バイナリのプロトコルで通信する仕組み。PHP の SDK がある。linter のルールと analyzer のプラグインを書ける。formatter と guard には拡張の API が無い（https://mago.carthage.software/latest/en/extensions/overview）
+- 導入された版: ニュース記事（https://phpnews.net/mago-extension-api）では 1.47。公式ドキュメントでは確認できていない → スライドに版は書かない
+- 社内では、guard で書けないアーキテクチャのルール（例外つきの依存の禁止など）を、PHP で書く linter 拡張で試作して動いた（社内の別プロダクト、mago 1.61）
+- linter の拡張は構文しか見ない。継承をたどる判定は analyzer のプラグインが要る（analyze を入れていないので未検証）
+
+### pun への乗り換え検討
+
+- pun: 「The ultrafast unified PHP toolchain.」（https://punphp.com/）
+- 公式 docs（https://punphp.com/docs、2026-11-26 更新）: 1つの Rust バイナリで、PHP 8.3 以上のプロジェクトの整形・lint・解析と、Composer パッケージのインストールを行う。**Pint・PHP-CS-Fixer・Rector・PHPStan・Larastan・Composer の置き換え** を掲げる
+- mago との関係: 「Pun uses Mago's parser and analysis libraries directly」（docs の Credits）。mago のルールやテストの fixture も移植している（GitHub README）
+- 開発: GitHub の shipfastlabs/pun（MIT ライセンス）。リリース状況（正式版か）・版番号・速度の数値は記載なし
+- 社内の検討（2026-12 時点）: 「正式リリースされたら、互換性と速度の向上を検討する」という issue がある
+- スライドでの言い方: 「Larastan の置き換えまで **掲げている**」「analyze で足りなかった Laravel 対応に期待」。**置き換えられると断定しない**（サイトの説明のみで未検証）
 
 ---
 
 ## 12. 未確認・登壇前に確認すること
 
-- [ ] 発表日・イベント名（フォルダ名・タイトルスライド）
+- [x] 発表日・イベント名（フォルダ名 `20261208-phperkaigimini`、タイトルスライド `2026/12/08 PHPerKaigi mini #7`）
 - [ ] 自己紹介の箇条書き（所属をどこまで出すか）
 - [ ] 松尾さんのスライドの紹介の仕方（スクリーンショットを使うなら、引用の範囲と出典の明記）
 - [ ] 速度の数字を本番前に取り直すか（mago のバージョンが上がっている）
@@ -262,6 +283,9 @@
 - Analyzer overview: https://mago.carthage.software/latest/en/tools/analyzer/overview
 - Analyzer plugins: https://mago.carthage.software/latest/en/extensions/analyzer/overview
 - Baseline: https://mago.carthage.software/latest/en/fundamentals/baseline
+- Reporting and fixing options（自動修正の安全度）: https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options
+- Extensions（ワーカー）: https://mago.carthage.software/latest/en/extensions/overview
+- pun: https://punphp.com/ ／ https://punphp.com/docs ／ https://github.com/shipfastlabs/pun
 - 松尾篤「20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて」（PHPカンファレンス香川2026）: https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605
 
 ## 社内の一次情報（社外には出さない。ここには場所だけ書く）

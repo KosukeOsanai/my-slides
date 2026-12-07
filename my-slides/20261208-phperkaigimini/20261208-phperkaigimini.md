@@ -34,30 +34,14 @@ style: |
 
 # PHP のプロダクトに mago を入れてみた<br>〜速さと、合わせ方と、見送ったもの〜
 
-YYYY/MM/DD イベント名（TODO）
+2026/12/08 PHPerKaigi mini #7
 
 おさない
 
 <!--
 〜0:10 「自分たちのプロダクトに mago を入れてみた話をします」
 -->
-
 ---
-
-# きっかけ
-
-* PHPカンファレンス香川2026（2026/05/09）
-  * 松尾篤さん「20年以上続くプロダクトでも使い続けられる<br>静的解析ツールを求めて」
-* その中で mago が紹介されていた
-  * 120万行超のコードを試しに解析して **約30秒**
-  * 全面移行はせず、これから検証という温度感
-* → **うちでも試してみよう**
-
-<span class="note">出典: speakerdeck.com/matsuo_atsushi（22〜24枚目付近）</span>
-
-<!--
-〜0:30 数字は松尾さんの発表の数字として言う。「温度感が同じ」でトーンを決める。
--->
 
 ---
 
@@ -76,8 +60,32 @@ YYYY/MM/DD イベント名（TODO）
 -->
 
 ---
+# magoに組み込まれているツール
 
-# 入れたもの
+---
+# magoの特徴¥
+
+---
+
+---
+
+# プロダクトに入れるきっかけ
+
+* PHPカンファレンス香川2026（2026/05/09）
+  * 松尾篤さん「20年以上続くプロダクトでも使い続けられる<br>静的解析ツールを求めて」
+* その中で mago が紹介されていた
+  * 120万行超のコードを試しに解析して **約30秒**
+  * 全面移行はせず、これから検証という温度感
+* → **うちでも試してみよう**
+
+<span class="note">出典: speakerdeck.com/matsuo_atsushi（22〜24枚目付近）</span>
+
+<!--
+〜0:30 数字は松尾さんの発表の数字として言う。「温度感が同じ」でトーンを決める。
+-->
+---
+
+# 導入・検証したもの
 
 自社の Laravel 製 API（比較的小さめのコードベース）
 
@@ -86,7 +94,7 @@ YYYY/MM/DD イベント名（TODO）
 | format | php-cs-fixer（**手動のみ**） | **mago format**（CI で毎 PR） |
 | lint | なし | **mago lint**（新しく増えた） |
 | 静的解析 | PHPStan＋Larastan | そのまま（analyze は見送り） |
-| アーキテクチャ | PHPArkitect | そのまま（guard を検証中） |
+| アーキテクチャ | Deptrac | PHPArkitect（mago とは別に移行）。guard を検証中 |
 
 <!--
 〜1:25 「整形は CI に入っていなかった」をはっきり言う（9枚目の伏線）。
@@ -235,17 +243,19 @@ lint は **新しく増えた** ので、既存のコードに指摘が大量に
 
 ---
 
-# いま検証中：guard
+# 今後の展望
 
-* アーキテクチャテスト（Deptrac / PHPArkitect）を mago で
-  * 公式も deptrac・arkitect と同じ領域を扱うと説明
-* 検証では
-  * PHPArkitect のルール **24 本を全部** guard で書けた
-  * 実行時間は **約3秒 → 約0.05秒**
-* 置き換えるかは **まだ決めていない**
+* **guard**：アーキテクチャテスト（Deptrac / PHPArkitect）を mago で
+  * 検証では、ルール **24 本を全部** 書けて、**約3秒 → 約0.05秒**
+* **ワーカー（拡張）**：PHP で書いた独自ルールを mago から呼ぶ
+  * mago が PHP のワーカーを別プロセスで起動する仕組み
+  * guard で書けないルールを補えるか試している
+* **pun への乗り換え検討**：mago の解析ライブラリを使う Rust 製の統合ツール
+  * Pint・Rector・PHPStan・**Larastan**・Composer の置き換えを掲げている
+  * analyze で足りなかった Laravel 対応に期待。様子を見て検討
 
 <!--
-〜5:25 押していたら数字だけ見せて流す。「検証では」を必ず付ける。
+〜5:30 3つとも「検証中・検討中」。置き換えが決まったとは言わない。guard の数字は「検証では」を付ける。pun は「掲げている」と言い、できるとは断定しない（公式サイトの説明のみで未検証）。押していたら guard の数字だけ見せて流す。
 -->
 
 ---
@@ -263,7 +273,7 @@ analyze は Laravel では **まだ様子見**<br>
 </div>
 
 <!--
-〜5:40 間を取って。ありがとうございました。
+〜5:50 持ち帰りを読んで、自己紹介へ進む。お礼は最後の自己紹介で。
 -->
 
 ---
@@ -281,6 +291,8 @@ analyze は Laravel では **まだ様子見**<br>
 * Analyzer https://mago.carthage.software/latest/en/tools/analyzer/overview
 * Guard https://mago.carthage.software/latest/en/tools/guard/overview
 * Reporting and fixing options（自動修正の安全度） https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options
+* Extensions（ワーカー） https://mago.carthage.software/latest/en/extensions/overview
+* pun https://punphp.com/docs
 
 ---
 
@@ -302,5 +314,5 @@ analyze は Laravel では **まだ様子見**<br>
 </div>
 
 <!--
-〜5:45 「mago 触ってる方、ぜひ話しかけてください」
+〜5:55 自己紹介はこの枚だけ。「おさないです。X は @000sak000。新潟2026のコアスタッフもやっています。mago 触ってる方、ぜひ話しかけてください。ありがとうございました」
 -->
