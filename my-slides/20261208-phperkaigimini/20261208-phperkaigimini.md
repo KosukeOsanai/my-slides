@@ -23,6 +23,14 @@ style: |
   /* 公式ベンチマークの表（スクリーンショット） */
   .bench p { margin: 4px 0 12px; }
   .bench img { width: 960px; margin: 0 auto; }
+  /* 公式サイトの機能紹介（スクリーンショット） */
+  .features p { margin: 4px 0; }
+  .features img { width: 720px; margin: 0 auto; }
+  /* PHPerシール：説明を左、シールの例を右に置く */
+  .sticker { display: grid; grid-template-columns: 1fr 360px; gap: 8px 32px; align-items: start; }
+  .sticker ul, .sticker ol, .sticker p { margin: 0; }
+  .sticker img { width: 360px; height: auto; }
+  .sticker .caption { font-size: 20px; color: var(--color-muted); text-align: center; margin-top: 4px; }
   /* 関西の宣伝：チケット販売ページの QR と URL */
   .qr { display: flex; justify-content: center; margin-top: 8px; }
   .qr figure { margin: 0; text-align: center; font-size: 24px; line-height: 1.4; }
@@ -33,24 +41,25 @@ style: |
 
 <!-- _class: title -->
 
-# PHP のプロダクトに mago を入れてみた<br>〜入れてよかったものと、見送ったもの〜
+# Laravel のプロダクトを mago にどこまで寄せられるか<br>〜寄せたもの、見送ったもの、これから〜
 
 2026/12/08 PHPerKaigi mini #7
 
 おさない
 
 <!--
-〜0:10 「自分たちのプロダクトに mago を入れてみた話をします」
+〜0:10 「自分たちのプロダクトのツールを、mago にどこまで寄せられるか試した話をします」
 -->
 ---
 
-# この LT の目的
+# このLTの目的
 
-- Laravel のプロダクトに mago を入れて試した結果を共有すること
-- 「ちょっと触ってみようかな」と思ってもらうこと
+- magoの導入を考えている人に、プロダクトで導入・検証した事例を紹介すること
+  - 各機能のうち、どれを採用したか
+  - 置き換えた箇所はどれだけ効果があったか
 
 <!--
-〜0:20 導入をすすめる話ではなく「試してみた報告」だと最初に言う。
+〜0:20 「すすめる話ではなく、1つの事例。自分のプロダクトと比べる材料にしてほしい」と言う。最初から「全部 mago に寄せる」つもりだったとは言わない（導入時は format・lint だけで、analyze は対象外だった。寄せられるかは入れたあとに出てきた問い）。
 -->
 
 ---
@@ -84,7 +93,16 @@ style: |
 | `mago format` | フォーマッター | PHP-CS-Fixer / Pint |
 | `mago lint` | リンター | PHPMD / PHP_CodeSniffer |
 | `mago analyze` | 静的解析 | PHPStan / Psalm |
-| `mago guard` | アーキテクチャテスト | Deptrac / PHPArkitect |
+
+<span class="note">※ほかに `mago guard`（アーキテクチャテスト）もある</span>
+
+<div class="features">
+
+![mago 公式サイトの機能紹介（analyze・lint・format）](./images/mago-features.png)
+
+</div>
+
+<span class="note">出典: https://mago.carthage.software/</span>
 
 <!--
 〜0:45 表を上から読む。「近いツール」は置き換えられるという意味ではなく、同じ領域という意味で言う（公式が「同じ領域」と明言しているのは guard の Deptrac・PHPArkitect。ほかは目安）。
@@ -103,7 +121,6 @@ style: |
 </div>
 
 - 各ツールの設定を `mago.toml` 1つのファイルに書ける
-- 公式 README は「exceptional developer experience」をうたっている
 
 <span class="note">出典: https://mago.carthage.software/ （ベンチマークは 2026-12-06 更新の値）</span>
 
@@ -122,8 +139,8 @@ style: |
 
 </div>
 
-- PdM が PHPカンファレンス香川2026 で松尾篤さんの発表を聴講
-- **速さ** に注目して「入れてみたい」→ 自分が導入・検証を担当
+- PdMがPHPカンファレンス香川2026で松尾さんの発表を聴講
+- ツールを速くして、開発者体験を良くすることが目的
 
 <span class="note">引用: https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605</span>
 
@@ -132,34 +149,34 @@ style: |
 -->
 ---
 
-# 導入・検証したもの
+# 前提条件
 
-Laravel 製の API（比較的小さめのコードベース）
+- Laravel製のAPI、プロダクト内だと比較的小規模なコードベース
+- リファクタリングの一環として
 
 | | before | after |
 |---|---|---|
-| format | PHP-CS-Fixer | **mago format** |
-| lint | なし | **mago lint** |
-| 静的解析 | PHPStan＋Larastan | PHPStan＋Larastan（analyze は見送り） |
-| アーキテクチャ | Deptrac | PHPArkitect（guard と比較・検証中） |
+| format | PHP-CS-Fixer | mago format |
+| lint | なし | mago lint |
+| analyze| PHPStan＋Larastan | PHPStan＋Larastan（analyze は見送り） |
 
 <!--
-〜1:40 整形は PHP-CS-Fixer を手で回していた、とだけ言う。CI に入っていなかった理由（遅かったから等）にはつなげない（整形のチェックをもともと CI に入れていなかっただけ）。アーキテクチャテストの Deptrac → PHPArkitect は mago とは別の流れ。
+〜1:40 「この条件を覚えておいてください。結果はこの条件で決まりました」と言う。条件（小さめ・リファクタリング中・lint なし・PHPStan＋Larastan）は、あとの章で判断の理由として出てくる。整形は PHP-CS-Fixer を手で回していた、とだけ言う。CI に入っていなかった理由（遅かったから等）にはつなげない（整形のチェックをもともと CI に入れていなかっただけ）。アーキテクチャテストのツール名（Deptrac → PHPArkitect の移行）は言わない（mago とは別の流れで、事例の条件には関係しない）。
 -->
 
 ---
 
-# 測定結果
+# 速度は向上したか
 
 | ツール | 所要時間 |
 |---|---|
 | PHP-CS-Fixer（導入前の設定・1コア） | 約16.8秒 |
-| `mago format --check` | **約0.1秒** |
-| `mago lint` | **約0.1秒** |
+| `mago format --check` | 約0.1秒 |
+| `mago lint` | 約0.1秒 |
 
-- CI でも mago のジョブは約14秒、**本体は約1秒**
+- PR毎に回しても、magoのジョブは約14秒（本体は format・lint とも1秒前後）
 
-<span class="note">※ルール、対象ファイル数は一致しないため、単純比較ではない</span>
+<span class="note">※ルールと対象ファイルは完全には一致しない</span>
 
 <!--
 〜2:05 山場の1つ目。速さの事実だけ言う。「速いから CI に入れられた」とは言わない（整形のチェックはもともと CI に無かっただけで、速さが理由ではない）。ルールが完全一致しないことは必ず言う。
@@ -167,9 +184,9 @@ Laravel 製の API（比較的小さめのコードベース）
 
 ---
 
-# format を移したら：PHP-CS-Fixer と同じにならない
+# mago format の対応
 
-既存の設定に一番近い `psr-12` プリセットを選んでも、整形結果が変わる
+- 既存の設定に一番近い `psr-12` プリセットを選んでも、PHP-CS-Fixer と同じ整形にならない
 
 <div class="bigdiff">
 
@@ -188,12 +205,12 @@ Laravel 製の API（比較的小さめのコードベース）
 
 ---
 
-# どう乗り越えたか：規約をツールに合わせた
+# mago format の対応
 
-- 二択：ツールを規約に寄せる ／ **規約をツールに合わせる** ← こちら
-- mago の formatter は「opinionated by design」（公式）
-  - 元の書式を捨てて出し直す
-- できた理由：コードベースが小さめ・リファクタリングのフェーズだった
+- 規約をツールに合わせる方針で対応
+  - `declare(strict_types = 1)` も含め、magoが出力した形式を全て受け入れた
+- できた理由：コードベースが小さかった、リファクタリングのフェーズだった
+  - 大きいコードベースなら、同じ判断はしにくい
 
 <!--
 〜2:45 二択を読んでから、後者を選んだと言う。整形だけのコミットに分けたことも口頭で添える。大きなプロダクトの名前は出さない。「設定ができなかったから」とは言わない。
@@ -201,18 +218,17 @@ Laravel 製の API（比較的小さめのコードベース）
 
 ---
 
-# 実は… declare の空白はバグだった
+# mago format の対応
 
 ```diff
 - declare(strict_types=1);    // PSR-12 が決めている形
 + declare(strict_types = 1);  // mago 1.42 の psr-12 プリセット
 ```
 
-- PSR-12：declare は **スペースなし** で `declare(strict_types=1)`
-- psr-12 プリセットの設定が **真反対** になっていた
-- 導入の約3か月後、**1.51.1 で修正**（mago の issue #2416）
-
-<span class="note">出典: https://github.com/carthage-software/mago/issues/2416</span>
+- psr-12 プリセットで `declare(strict_types = 1);` に整形されるのはバグだった
+  - プリセットの設定が「空白を入れる」になっていた
+- magoを導入した約3か月後、1.51.1で修正
+  - https://github.com/carthage-software/mago/issues/2416
 
 <!--
 〜3:00 オチ。「規約をツールに合わせたら、合わせた先がバグだった」。笑いを待たずに次へ。ほかの差分が PSR-12 に合っているかには触れない。
@@ -220,7 +236,7 @@ Laravel 製の API（比較的小さめのコードベース）
 
 ---
 
-# lint を入れたら：既存コードに千件規模の指摘
+# mago lint指摘対応
 
 - lint 専用のツールが無かったところに `mago lint` を入れた
 - 既存のコードに **千件規模** の指摘
@@ -231,32 +247,34 @@ Laravel 製の API（比較的小さめのコードベース）
 
 ---
 
-# mago lint の自動修正には安全度がある
+# mago lint指摘対応
+
+- 自動修正には安全度があり、`--fix` だけなら safe しか当たらない → **安全なものから段階的に直せる**
 
 <div class="safety">
 
 | 安全度 | どんな修正か | 例 |
 |---|---|---|
-| **safe** | 意味を変えない | `$this` を使わないクロージャを `static` に<br>使っていない `use` を消す |
+| safe | 意味を変えない | `$this` を使わないクロージャを `static` に<br>使っていない `use` を消す |
 | potentially-unsafe | 意味が少し変わりうる | `declare(strict_types=1);` を足す<br>`in_array()` に `strict: true` を足す |
 | unsafe | ロジックが大きく変わりうる | 中身が空のループを消す<br>（ループの条件にある関数呼び出しも消える） |
 
 </div>
 
-※そもそも自動修正が付いていない指摘もある
+<span class="note">※そもそも自動修正が付いていない指摘もある</span>
 
-<span class="note">出典: mago 公式ドキュメント「Reporting and fixing options」／ mago 1.65.1 のソース</span>
+<span class="note">出典: https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options<br>https://github.com/carthage-software/mago/blob/1.65.1/crates/text-edit/src/lib.rs</span>
 
 <!--
-〜3:30 表は「下に行くほど意味が変わるリスクが大きい」を言う。safe の例（static クロージャ・使っていない use）は導入時に実際に一括で直ったもの。potentially-unsafe の例のうち strict_types は実際に baseline に入ったもの。in_array の `strict: true` は strict-behavior ルールの修正の例（mago は名前付き引数で足す）。unsafe の例（no-empty-loop）はうちのコードには無く、mago のルールから持ってきた例なので「たとえば」と言う。最後に「安全度とは別に、そもそも自動修正が付いていない指摘もある」と分けて言う。自動修正なしを安全度の一番下（いちばん危ない）のように言わない。件数は言わず「半分ほどに自動修正が付いていた」と濁す。
+〜3:30 「--fix だけなら safe しか当たらない（--potentially-unsafe・--unsafe を付けたときだけ次の段階が当たる）。だから安全なものから段階的に直せる」と言い、次の枚の直し方につなげる。表は「下に行くほど意味が変わるリスクが大きい」を言う。safe の例（static クロージャ・使っていない use）は導入時に実際に一括で直ったもの。potentially-unsafe の例のうち strict_types は実際に baseline に入ったもの。in_array の `strict: true` は strict-behavior ルールの修正の例（mago は名前付き引数で足す）。unsafe の例（no-empty-loop）はうちのコードには無く、mago のルールから持ってきた例なので「たとえば」と言う。最後に「安全度とは別に、そもそも自動修正が付いていない指摘もある」と分けて言う。自動修正なしを安全度の一番下（いちばん危ない）のように言わない。件数は言わず「半分ほどに自動修正が付いていた」と濁す。
 -->
 
 ---
 
-# 対応方針
+# mago lint指摘対応
 
 1. safe は `mago lint --fix` で一括適用
-2. potentially-unsafe と自動修正なしは baseline に退避
+2. 残り（主に potentially-unsafe と自動修正なし）は baseline に退避
    - 今ある指摘を記録し、新しく増えた指摘だけを違反にする
 3. baseline はリスクの低い順にリファクタリング
 
@@ -266,29 +284,26 @@ Laravel 製の API（比較的小さめのコードベース）
 
 ---
 
-# analyze は見送った
+# mago analyze
 
-- PHPStan ではほぼ指摘のないコードに **数千件規模** の指摘
-  - ほとんどが誤検知
-- 原因：**公式の Larastan 相当が無い**
-  - Eloquent のマジックプロパティ・Pest の `$this` を理解できない
-- 別の話として、PHPStan の拡張（strict-rules など）も読み込めない
+- mago analyze を試したら数千件規模の指摘、ほとんどが誤検知
+  - mago には Laravel 用の公式プラグインがない
+- 他にも`phpstan-strict-rules`, `phpstan-phpunit`などの互換性が気になった
 
 → 型チェックは **PHPStan＋Larastan のまま**
 
 <!--
-〜4:05 具体的な件数は言わない。strict-rules は誤検知の原因ではなく「同じだけの検査が足りない」側の話なので、原因とは分けて言う。「使えない」ではなく「Laravel には今はまだ合わなかった」。第三者の laramago はあるが、扱える範囲は一部なので「公式の」と付ける。
+〜4:05 具体的な件数は言わない。「マジック」の例を聞かれたら Eloquent のプロパティ（モデルの列が実行時に決まる）と答える。PHPStan の拡張（strict-rules など）を読み込めない話は省く。「使えない」ではなく「Laravel には今はまだ合わなかった」。第三者の laramago はあるが、扱える範囲は一部なので「公式の」と付ける。
 -->
 
 ---
 
-# 今後の展望
+# これから検討する
 
-- アーキテクチャテスト：PHPArkitect → `mago guard` を検証中
-  - 検証では **約3秒 → 約0.05秒**
-- **ワーカー（拡張）**：PHP で書いた独自ルールを mago から呼ぶ
-  - mago が PHP のワーカーを別プロセスで起動する仕組み
-  - guard で書けないルールを補えるか試作中
+- mago guard
+  - 互換性を保ちながらアーキテクチャテストを寄せられるか
+- Worker による mago の拡張機能
+  - 既存ツールで書いている独自のルールを mago に寄せられるか
 
 <!--
 〜4:20 2つとも「検証中・試作中」。置き換えが決まったとは言わない。guard の数字は「検証では」を付ける。押していたら見出し2つだけ読んで流す。
@@ -298,12 +313,86 @@ Laravel 製の API（比較的小さめのコードベース）
 
 # まとめ
 
-- format と lint は **速くて、入れてよかった**
-- analyze は Laravel では **まだ様子見**
-- まずは手元で一度 `mago format --check`
+* うちのプロダクトの最終的な採用状況
+
+| | 結果 | 理由になった条件 |
+|---|---|---|
+| format | 寄せた | リファクタリング中で、コード規約をツールに合わせられた |
+| lint | 寄せた | baselineに退避し、リスクが少ない順にリファクタリング |
+| 静的解析 | 見送り | Laravel 向けの拡張（Larastan）に頼っていて、誤検知が多い |
+
+* magoに置き換えられた箇所ではスピードアップ効果があった
+
+---
+
+<!-- _class: message -->
+
+# 「次は、magoを試すところから、始まる」
+
+---
+
+<!-- _class: promo -->
+
+# PHPカンファレンス関西2026
+
+- 日時：2027/1/16(土)
+- 会場：京都リサーチパーク 4号館（JR丹波口駅から徒歩5分）
+- 懇親会：当日 19:00〜21:00、アトリウム（1号館）※懇親会チケットが別に必要
+
+![PHPカンファレンス関西2026](./images/kansai-2026-ogp.png)
+
+https://2026.kphpug.jp/
 
 <!--
-〜4:30
+〜4:45 名前は「2026」だが開催は2027年1月。懇親会は別チケット。出典: https://2026.kphpug.jp/timetable/（2026-12-08 確認）
+-->
+
+---
+
+# チケット販売中
+
+<div class="qr">
+  <figure>
+    <div class="label">チケット販売ページ</div>
+    <img src="./images/kansai-ticket-qr.png" alt="チケット販売ページのQRコード">
+    <div class="url">https://phpcon-kansai-2026.peatix.com/</div>
+  </figure>
+</div>
+
+<!--
+〜4:48 「チケット販売中です。QR から買えます」。当日スタッフの募集は終わっているので触れない。
+-->
+
+---
+
+# PHPerシールの申し込みは 12/19 まで
+
+<div class="sticker">
+
+<div>
+
+- 参加者のアイコンで作る、交換用のシール
+- **2026/12/19まで**に、次の2つが必要
+  1. Peatix でチケットを購入
+  2. 画像投稿フォームに投稿
+- チケットを買うだけでは申し込みにならない
+
+</div>
+
+<div>
+
+![PHPerシールの例（関西2025）](./images/kansai-phper-sticker-example.png)
+
+<p class="caption">関西2025 のシールの例</p>
+
+</div>
+
+</div>
+
+<span class="note">出典: https://2026.kphpug.jp/phper-sticker/</span>
+
+<!--
+〜4:52 「参加者のアイコンで作る PHPerシールは、12月19日までにチケットを買って、画像のフォームにも投稿してください。買うだけでは作られません」。画像は2025年の例で、今年のシールそのものではない。
 -->
 
 ---
@@ -320,43 +409,6 @@ Laravel 製の API（比較的小さめのコードベース）
 
 <p class="profile-handle">X: @000sak000</p>
 
-- PHPカンファレンス新潟2026 コアスタッフ
+- PHPカンファレンス関西2026 コアスタッフ
 
 </div>
-
-<!--
-〜4:35 自己紹介はこの枚だけ。「おさないです。X は @000sak000。新潟2026のコアスタッフもやっています。mago 触ってる方、ぜひ話しかけてください」
--->
-
----
-
-<!-- _class: promo -->
-
-# PHPカンファレンス関西2026
-
-- 日時：2027/1/16(土)
-- 会場：京都リサーチパーク 4号館（JR丹波口駅から徒歩5分）
-
-![PHPカンファレンス関西2026](./images/kansai-2026-ogp.png)
-
-https://2026.kphpug.jp/
-
-<!--
-〜4:43 名前は「2026」だが開催は2027年1月。
--->
-
----
-
-# チケット販売中
-
-<div class="qr">
-  <figure>
-    <div class="label">チケット販売ページ</div>
-    <img src="./images/kansai-ticket-qr.png" alt="チケット販売ページのQRコード">
-    <div class="url">https://phpcon-kansai-2026.peatix.com/</div>
-  </figure>
-</div>
-
-<!--
-〜4:50 「チケット販売中です。QR から買えます。ありがとうございました」。当日スタッフの募集は終わっているので触れない。
--->
