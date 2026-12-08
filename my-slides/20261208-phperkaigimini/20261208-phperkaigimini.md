@@ -3,11 +3,7 @@ marp: true
 theme: my-slideshow-theme
 paginate: false
 style: |
-  .kw { color: var(--color-accent); font-weight: 700; }
   .note { font-size: 20px; font-weight: 600; color: var(--color-muted); }
-  .sub { display: block; margin-top: 12px; color: var(--color-muted); font-size: 26px; font-weight: 600; }
-  section.refs ul { font-size: 0.55em; line-height: 1.35; }
-  section.refs li { margin: 0.2em 0; word-break: break-all; }
   table { font-size: 26px; }
   .bigdiff pre { font-size: 40px; }
   .quote2 p { display: flex; gap: 16px; margin: 0; }
@@ -19,24 +15,25 @@ style: |
   .sum { font-size: 40px; line-height: 1.7; text-align: center; }
   .sum code { font-size: 34px; }
   .big { font-size: 64px; font-weight: 800; color: var(--color-accent); text-align: center; margin: 12px 0; }
-  /* format の差分パターンをカードで並べる */
-  .pats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin-top: 10px; }
-  .pats .pat { border: 2px solid var(--color-accent); border-radius: 12px; padding: 8px 16px; }
-  .pats .pat.wide { grid-column: 1 / 3; }
-  .pats .label { font-size: 22px; font-weight: 800; color: var(--color-accent); }
-  .pats .cnt { font-size: 18px; color: var(--color-muted); font-weight: 600; margin-left: 8px; }
-  .pats pre { font-size: 18px; margin: 6px 0 0; }
-  /* 2つの選択肢を左右のカードで並べる */
-  .qs { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; margin-top: 24px; }
-  .qs .q { border: 2px solid var(--color-accent); border-radius: 16px; padding: 24px 28px; text-align: left; }
-  .qs .q.on { background: #eef6ea; }
-  .qs .label { font-size: 30px; font-weight: 800; color: var(--color-accent); margin-bottom: 8px; }
-  .qs .text { font-size: 26px; font-weight: 600; line-height: 1.5; }
+  /* マスコットを本文の右に置く。上端揃えにして帽子が枠で切れないようにする */
+  .with-mago { display: grid; grid-template-columns: 1fr 260px; gap: 8px 24px; align-items: start; }
+  .with-mago ul { margin: 0; }
+  .with-mago p { margin: 0; }
+  .with-mago img { width: 260px; height: auto; margin: 0 auto; }
+  /* 公式ベンチマークの表（スクリーンショット） */
+  .bench p { margin: 4px 0 12px; }
+  .bench img { width: 960px; margin: 0 auto; }
+  /* 関西の宣伝：チケット販売ページの QR と URL */
+  .qr { display: flex; justify-content: center; margin-top: 8px; }
+  .qr figure { margin: 0; text-align: center; font-size: 24px; line-height: 1.4; }
+  .qr .label { font-size: 28px; font-weight: 700; color: var(--color-accent); margin-bottom: 8px; }
+  .qr img { width: 280px; height: 280px; margin: 0 auto; }
+  .qr .url { margin-top: 12px; font-size: 26px; font-weight: 600; }
 ---
 
 <!-- _class: title -->
 
-# PHP のプロダクトに mago を入れてみた<br>〜速さと、合わせ方と、見送ったもの〜
+# PHP のプロダクトに mago を入れてみた<br>〜入れてよかったものと、見送ったもの〜
 
 2026/12/08 PHPerKaigi mini #7
 
@@ -49,8 +46,8 @@ style: |
 
 # この LT の目的
 
-* Laravel のプロダクトに mago を入れて試した結果を共有すること
-* 「ちょっと触ってみようかな」と思ってもらうこと
+- Laravel のプロダクトに mago を入れて試した結果を共有すること
+- 「ちょっと触ってみようかな」と思ってもらうこと
 
 <!--
 〜0:20 導入をすすめる話ではなく「試してみた報告」だと最初に言う。
@@ -60,40 +57,58 @@ style: |
 
 # mago とは
 
-* PHP 向けの **Rust 製** 統合ツール（ツールチェーン）
-  * 「A PHP toolchain, _oxidized_.」（公式サイト）
-* 2025年12月に v1.0.0、2026年12月時点で 1.65
+<div class="with-mago">
+
+<div>
+
+- Rust のエコシステムに着想を得た、PHP 向けの包括的なツールチェーン
+  - https://mago.carthage.software/latest/en/
+  - https://github.com/carthage-software/mago
+
+</div>
+
+![mago](./images/mago.png)
+
+</div>
 
 <!--
-〜0:30 知らない人向け。「1年で 1.0 から 1.65 まで来ている」と更新の速さに一言触れる。
+〜0:30 「PHP 向けの、Rust で書かれた統合ツール」と一言で。
 -->
 
 ---
 
-# mago に組み込まれているツール
+# mago に組み込まれている機能
 
 | コマンド | 役割 | 近いツール |
 |---|---|---|
 | `mago format` | フォーマッター | PHP-CS-Fixer / Pint |
-| `mago lint` | リンター | PHPMD |
+| `mago lint` | リンター | PHPMD / PHP_CodeSniffer |
 | `mago analyze` | 静的解析 | PHPStan / Psalm |
 | `mago guard` | アーキテクチャテスト | Deptrac / PHPArkitect |
 
 <!--
-〜0:45 表を上から読む。「近いツール」は置き換えられるという意味ではなく、同じ領域という意味で言う。
+〜0:45 表を上から読む。「近いツール」は置き換えられるという意味ではなく、同じ領域という意味で言う（公式が「同じ領域」と明言しているのは guard の Deptrac・PHPArkitect。ほかは目安）。
 -->
 
 ---
 
 # mago の特徴
 
-* **Rust 製で速い！**
+- Rust 製で速い：WordPress で計測した公式ベンチマーク
 
-* **1つのバイナリ・1つの設定で全部入り**
-  * 1つのバイナリ・1つの設定ファイル（`mago.toml`）で全部入り
+<div class="bench">
+
+![mago 公式サイトのベンチマーク](./images/mago-benchmarks.png)
+
+</div>
+
+- 各ツールの設定を `mago.toml` 1つのファイルに書ける
+- 公式 README は「exceptional developer experience」をうたっている
+
+<span class="note">出典: https://mago.carthage.software/ （ベンチマークは 2026-12-06 更新の値）</span>
 
 <!--
-〜1:00 速さが14枚目「結果：速い」の伏線。「全部入り」は前の表を受けて一言で。
+〜1:00 表の右端「×」は、一番遅い比較対象が mago の何倍かかるか。「静的解析で134倍、lint で188倍、format で126倍」と右端だけ読む。WordPress での公式の計測で、うちのプロダクトの数字ではない（うちの数字は8枚目で出す）。設定ファイルも mago.toml 1つ。
 -->
 
 ---
@@ -102,58 +117,59 @@ style: |
 
 <div class="quote2">
 
-![松尾さんの発表 22枚目](./images/matsuo-22.png)
-![松尾さんの発表 24枚目](./images/matsuo-24.png)
+![松尾さんの発表 表紙](./images/matsuo-01.jpg)
+![松尾さんの発表 21枚目](./images/matsuo-21.jpg)
 
 </div>
 
-* PHPカンファレンス香川2026 の松尾篤さんの発表で mago を知る
-* PdM が **速さ** に惹かれて「入れてみたい」→ まずは試してみることに
+- PdM が PHPカンファレンス香川2026 で松尾篤さんの発表を聴講
+- **速さ** に注目して「入れてみたい」→ 自分が導入・検証を担当
 
-<span class="note">引用: 松尾篤「20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて」22・24枚目</span>
+<span class="note">引用: https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605</span>
 
 <!--
-〜1:20 左は公式のベンチマーク（WordPress で analyze 45倍・lint 29倍・format 56倍）、右は120万行超を約30秒。数字は松尾さんの発表の数字として言う。「全面移行はせず検証中」という温度感がうちと同じ。入れたいと言ったのは PdM で、決め手は速さ。
+〜1:20 左は松尾さんの発表の表紙、右は mago を紹介した章の扉（21枚目）。「120万行超を試しに解析して約30秒」は画面に無いので、松尾さんの発表の数字として口頭で言う。「全面移行はせず検証中」という温度感がうちと同じ。発表を聞いて注目したのは PdM で、決め手は速さ。導入と検証は自分がやった。
 -->
 ---
 
 # 導入・検証したもの
 
-Laravel製のAPI（比較的小さめのコードベース）
+Laravel 製の API（比較的小さめのコードベース）
 
-| | 導入前 | 導入後 |
+| | before | after |
 |---|---|---|
-| format | php-cs-fixer| **mago format**|
-| lint | なし | **mago lint**|
-| 静的解析 | PHPStan＋Larastan | そのまま（analyze は見送り） |
-| アーキテクチャ | Deptrac |（guard を検証中） |
+| format | PHP-CS-Fixer | **mago format** |
+| lint | なし | **mago lint** |
+| 静的解析 | PHPStan＋Larastan | PHPStan＋Larastan（analyze は見送り） |
+| アーキテクチャ | Deptrac | PHPArkitect（guard と比較・検証中） |
 
 <!--
-〜1:45 「整形は CI に入っていなかった」をはっきり言う（14枚目「結果：速い」の伏線）。
+〜1:40 整形は PHP-CS-Fixer を手で回していた、とだけ言う。CI に入っていなかった理由（遅かったから等）にはつなげない（整形のチェックをもともと CI に入れていなかっただけ）。アーキテクチャテストの Deptrac → PHPArkitect は mago とは別の流れ。
 -->
 
 ---
-# 結果：速度向上に寄与
 
-| 同じコードに流す（キャッシュなし） | 時間 |
+# 測定結果
+
+| ツール | 所要時間 |
 |---|---|
-| php-cs-fixer（導入前の設定・1コア） | 約 16.8 秒 |
-| `mago format --check` | **約 0.1 秒** |
-| `mago lint` | **約 0.1 秒** |
+| PHP-CS-Fixer（導入前の設定・1コア） | 約16.8秒 |
+| `mago format --check` | **約0.1秒** |
+| `mago lint` | **約0.1秒** |
 
-* CI でも mago のジョブは約14秒、**本体は約1秒**
+- CI でも mago のジョブは約14秒、**本体は約1秒**
 
-<span class="note">※ルールは完全には一致しないため単純比較ではない</span>
+<span class="note">※ルール、対象ファイル数は一致しないため、単純比較ではない</span>
 
 <!--
-〜4:30 一番の山場。「1秒で終わるなら CI に入れない理由がない」。ルールが完全一致しないことは必ず言う。
+〜2:05 山場の1つ目。速さの事実だけ言う。「速いから CI に入れられた」とは言わない（整形のチェックはもともと CI に無かっただけで、速さが理由ではない）。ルールが完全一致しないことは必ず言う。
 -->
 
 ---
 
-# format を移したら：php-cs-fixer と同じにならない
+# format を移したら：PHP-CS-Fixer と同じにならない
 
-`psr-12` プリセットを選んでも、整形結果が変わる
+既存の設定に一番近い `psr-12` プリセットを選んでも、整形結果が変わる
 
 <div class="bigdiff">
 
@@ -164,23 +180,23 @@ Laravel製のAPI（比較的小さめのコードベース）
 
 </div>
 
-* formatterを当てたら650 ファイルにdeclare の差分
+- formatter を当てたら 650 ファイルに declare の差分
 
 <!--
-〜2:05 declare の差分だけ見せる。698 は「整形と自動修正を一括で当てた」数字。「format だけで 698」とは言わない。バグだったことはここではまだ言わない（10枚目のオチ）。末尾カンマや改行など、ほかの差分には触れない（PSR-12 との関係が説明しにくく、不正確になりやすいため）。
+〜2:25 declare の差分だけ見せる。650 は「整形と自動修正を一括で当てたコミット（698 ファイル）」の中の数字。「format だけで 698」とは言わない。バグだったことはここではまだ言わない（11枚目のオチ）。末尾カンマや改行など、ほかの差分には触れない（PSR-12 との関係が説明しにくく、不正確になりやすいため）。
 -->
 
 ---
 
 # どう乗り越えたか：規約をツールに合わせた
 
-* 「規約をツールに合わせる」方針で対応した。
-* mago の formatter は「opinionated by design」（公式）
-  * 元の書式を捨てて出し直す
-* できた理由：コードベースが小さめ・リファクタリングのフェーズだった
+- 二択：ツールを規約に寄せる ／ **規約をツールに合わせる** ← こちら
+- mago の formatter は「opinionated by design」（公式）
+  - 元の書式を捨てて出し直す
+- できた理由：コードベースが小さめ・リファクタリングのフェーズだった
 
 <!--
-〜2:35 二択を見せてから B を選んだと言う。整形だけのコミットに分けたことも口頭で添える。大きなプロダクトの名前は出さない。「設定ができなかったから」とは言わない。
+〜2:45 二択を読んでから、後者を選んだと言う。整形だけのコミットに分けたことも口頭で添える。大きなプロダクトの名前は出さない。「設定ができなかったから」とは言わない。
 -->
 
 ---
@@ -192,27 +208,25 @@ Laravel製のAPI（比較的小さめのコードベース）
 + declare(strict_types = 1);  // mago 1.42 の psr-12 プリセット
 ```
 
-* PSR-12：declare は **スペースなし** で `declare(strict_types=1)`
-* psr-12 プリセットの設定が **真反対** になっていた
-* 導入の3か月後、**1.51.1 で修正**（mago の issue #2416）
+- PSR-12：declare は **スペースなし** で `declare(strict_types=1)`
+- psr-12 プリセットの設定が **真反対** になっていた
+- 導入の約3か月後、**1.51.1 で修正**（mago の issue #2416）
+
+<span class="note">出典: https://github.com/carthage-software/mago/issues/2416</span>
 
 <!--
-〜2:50 オチ。「規約をツールに合わせたら、合わせた先がバグだった」。笑いを待たずに次へ。②③が PSR-12 に合っているかには触れない。
+〜3:00 オチ。「規約をツールに合わせたら、合わせた先がバグだった」。笑いを待たずに次へ。ほかの差分が PSR-12 に合っているかには触れない。
 -->
 
 ---
 
-# lint を入れたら：既存コードに約1,300件の指摘
+# lint を入れたら：既存コードに千件規模の指摘
 
-これまで lint 専用のツールは **なかった** → mago lint で初めて見えた
-
-<div class="big">1,300件</div>
-
-* error 275 / warning 663 / help 203 / note 201
-* 例：`strict_types` の宣言が無い・`empty()` を使用・引数が多すぎる
+- lint 専用のツールが無かったところに `mago lint` を入れた
+- 既存のコードに **千件規模** の指摘
 
 <!--
-〜3:05 mago のせいで困った、ではなく「linter を入れたら、見えていなかったものが見えた」という効能として言う。件数はレベルの内訳だけ読んで流す。
+〜3:15 「mago で困った」ではなく「見えていなかったものが見えた」という効能として言う。件数の内訳は言わない（「千件規模」まで）。
 -->
 
 ---
@@ -221,80 +235,76 @@ Laravel製のAPI（比較的小さめのコードベース）
 
 <div class="safety">
 
-| 安全度 | 当てるフラグ | 公式の説明 | 件数 |
-|---|---|---|---|
-| **safe** | `--fix`（既定） | safe をすべて当てる | 467 |
-| potentially-unsafe | `--fix --potentially-unsafe` | unsafe より低リスク・要確認 | 293 |
-| unsafe | `--fix --unsafe` | 挙動が変わりうる・要レビュー | 0 |
-| 自動修正なし | — | 人が判断して直す | 582 |
+| 安全度 | どんな修正か | 例 |
+|---|---|---|
+| **safe** | 意味を変えない | `$this` を使わないクロージャを `static` に<br>使っていない `use` を消す |
+| potentially-unsafe | 意味が少し変わりうる | `declare(strict_types=1);` を足す<br>`in_array()` に `strict: true` を足す |
+| unsafe | ロジックが大きく変わりうる | 中身が空のループを消す<br>（ループの条件にある関数呼び出しも消える） |
 
 </div>
 
-<span class="note">出典: mago 公式ドキュメント「Reporting and fixing options」。件数は mago 1.42 での再現値</span>
+※そもそも自動修正が付いていない指摘もある
+
+<span class="note">出典: mago 公式ドキュメント「Reporting and fixing options」／ mago 1.65.1 のソース</span>
 
 <!--
-〜3:25 「safe だけが既定で当たる」「下に行くほど挙動が変わるリスクがある」「そもそも自動修正がないものもある」の3点。件数の列を指して「半分くらいは自動で直せる」。
+〜3:30 表は「下に行くほど意味が変わるリスクが大きい」を言う。safe の例（static クロージャ・使っていない use）は導入時に実際に一括で直ったもの。potentially-unsafe の例のうち strict_types は実際に baseline に入ったもの。in_array の `strict: true` は strict-behavior ルールの修正の例（mago は名前付き引数で足す）。unsafe の例（no-empty-loop）はうちのコードには無く、mago のルールから持ってきた例なので「たとえば」と言う。最後に「安全度とは別に、そもそも自動修正が付いていない指摘もある」と分けて言う。自動修正なしを安全度の一番下（いちばん危ない）のように言わない。件数は言わず「半分ほどに自動修正が付いていた」と濁す。
 -->
 
 ---
 
-# どう対応したか：safe は即適用、残りは baseline
+# 対応方針
 
-* **safe** は `mago lint --fix` で **その場で一括適用**
-* **potentially-unsafe** と **自動修正なし** は **baseline** に退避
-  * いまある指摘を記録し、**新しく増えた指摘だけ** を違反にする
-* baseline は **リスクの低い順に** 後からリファクタリング
+1. safe は `mago lint --fix` で一括適用
+2. potentially-unsafe と自動修正なしは baseline に退避
+   - 今ある指摘を記録し、新しく増えた指摘だけを違反にする
+3. baseline はリスクの低い順にリファクタリング
 
 <!--
-〜3:45 870 は「safe を当てたあとに残った件数」。内訳はおよそ、自動修正なし 580（名前付き引数、空チェック、引数が多すぎる など）＋ potentially-unsafe 290（strict_types の追加、テストのアサーションの書き方 など）。unsafe は 0 件なので「unsafe を baseline に入れた」とは言わない。残る 8 件は引数が多すぎる（設計を変えないと直らない）もの。
+〜3:45 baseline の件数（導入時・現在とも）は出さない。baseline に入れたのは自動修正なし（名前付き引数、空チェック、引数が多すぎる など）と potentially-unsafe（strict_types の追加、テストのアサーションの書き方 など）。unsafe に当たる指摘は無かったので「unsafe を baseline に入れた」とは言わない。「リスクの低い順」はチームで独自に付けた段階（構文の機械的な置換 → 意味が変わりうる → 設計の変更）で、mago の安全度とは別。混ぜて言わない。
 -->
 
 ---
 
-# analyze は合わなかった
+# analyze は見送った
 
-* 速さは PHPStan の **約4倍**
-* PHPStan ではほぼ指摘のないコードに **数千件規模** の指摘
-* 原因：**Larastan にあたるものが無い**
-  * Eloquent のマジックプロパティ・マジックメソッドを理解できない
-  * Pest のクロージャ内の `$this` を理解できない
-* → 型チェックは **PHPStan＋Larastan のまま**
-  * Laravel のプロダクトには、今はまだ合わなかった
+- PHPStan ではほぼ指摘のないコードに **数千件規模** の指摘
+  - ほとんどが誤検知
+- 原因：**公式の Larastan 相当が無い**
+  - Eloquent のマジックプロパティ・Pest の `$this` を理解できない
+- 別の話として、PHPStan の拡張（strict-rules など）も読み込めない
+
+→ 型チェックは **PHPStan＋Larastan のまま**
 
 <!--
-〜5:00 具体的な件数は言わない。「使えない」ではなく「Laravel には今はまだ合わなかった」。
+〜4:05 具体的な件数は言わない。strict-rules は誤検知の原因ではなく「同じだけの検査が足りない」側の話なので、原因とは分けて言う。「使えない」ではなく「Laravel には今はまだ合わなかった」。第三者の laramago はあるが、扱える範囲は一部なので「公式の」と付ける。
 -->
 
 ---
 
 # 今後の展望
 
-* **guard**：アーキテクチャテスト（Deptrac / PHPArkitect）を mago で
-  * 検証では、ルール **24 本を全部** 書けて、**約3秒 → 約0.05秒**
-* **ワーカー（拡張）**：PHP で書いた独自ルールを mago から呼ぶ
-  * mago が PHP のワーカーを別プロセスで起動する仕組み
-  * guard で書けないルールを補えるか試している
-* **pun への乗り換え検討**：mago の解析ライブラリを使う Rust 製の統合ツール
-  * Pint・Rector・PHPStan・**Larastan**・Composer の置き換えを掲げている
-  * analyze で足りなかった Laravel 対応に期待。様子を見て検討
+- アーキテクチャテスト：PHPArkitect → `mago guard` を検証中
+  - 検証では **約3秒 → 約0.05秒**
+- **ワーカー（拡張）**：PHP で書いた独自ルールを mago から呼ぶ
+  - mago が PHP のワーカーを別プロセスで起動する仕組み
+  - guard で書けないルールを補えるか試作中
 
 <!--
-〜5:25 3つとも「検証中・検討中」。置き換えが決まったとは言わない。guard の数字は「検証では」を付ける。pun は「掲げている」と言い、できるとは断定しない（公式サイトの説明のみで未検証）。押していたら guard の数字だけ見せて流す。
+〜4:20 2つとも「検証中・試作中」。置き換えが決まったとは言わない。guard の数字は「検証では」を付ける。押していたら見出し2つだけ読んで流す。
 -->
 
 ---
 
-<!-- _class: message -->
-
 # まとめ
 
-<div class="sum">
+- format と lint は **速くて、入れてよかった**
+- analyze は Laravel では **まだ様子見**
+- まずは手元で一度 `mago format --check`
 
-format と lint は **入れてよかった**<br>
-analyze は Laravel では **まだ様子見**<br>
-まずは手元で一度 `mago format --check`
-
-</div>
+<!--
+〜4:30
+-->
 
 ---
 
@@ -302,7 +312,7 @@ analyze は Laravel では **まだ様子見**<br>
 
 # 自己紹介
 
-![profile](../../themes/my-sns-icon.jpg)
+![profile](./images/my-sns-icon.jpg)
 
 <div class="profile-body">
 
@@ -310,24 +320,43 @@ analyze は Laravel では **まだ様子見**<br>
 
 <p class="profile-handle">X: @000sak000</p>
 
-- TODO: 所属・担当をどこまで出すか決める
 - PHPカンファレンス新潟2026 コアスタッフ
 
 </div>
 
 <!--
-〜5:45 自己紹介はこの枚だけ。「おさないです。X は @000sak000。新潟2026のコアスタッフもやっています。mago 触ってる方、ぜひ話しかけてください。ありがとうございました」
+〜4:35 自己紹介はこの枚だけ。「おさないです。X は @000sak000。新潟2026のコアスタッフもやっています。mago 触ってる方、ぜひ話しかけてください」
 -->
 
 ---
 
 <!-- _class: promo -->
 
-# PHPカンファレンス関西2026開催
+# PHPカンファレンス関西2026
 
-* 2027/1/16(土) 京都リサーチパーク
-* チケット販売中！
+- 日時：2027/1/16(土)
+- 会場：京都リサーチパーク 4号館（JR丹波口駅から徒歩5分）
 
-![PHPカンファレンス関西2026](./images/phpcon-kansai-2026.jpeg)
+![PHPカンファレンス関西2026](./images/kansai-2026-ogp.png)
 
 https://2026.kphpug.jp/
+
+<!--
+〜4:43 名前は「2026」だが開催は2027年1月。
+-->
+
+---
+
+# チケット販売中
+
+<div class="qr">
+  <figure>
+    <div class="label">チケット販売ページ</div>
+    <img src="./images/kansai-ticket-qr.png" alt="チケット販売ページのQRコード">
+    <div class="url">https://phpcon-kansai-2026.peatix.com/</div>
+  </figure>
+</div>
+
+<!--
+〜4:50 「チケット販売中です。QR から買えます。ありがとうございました」。当日スタッフの募集は終わっているので触れない。
+-->

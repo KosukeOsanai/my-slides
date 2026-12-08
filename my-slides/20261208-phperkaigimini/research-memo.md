@@ -1,6 +1,6 @@
 # 調査メモ — mago 導入事例 LT（`20261208-phperkaigimini`）
 
-発表タイトル: **PHP のプロダクトに mago を入れてみた 〜速さと、合わせ方と、見送ったもの〜**
+発表タイトル: **PHP のプロダクトに mago を入れてみた 〜入れてよかったものと、見送ったもの〜**
 持ち時間: 5分（PHPerKaigi mini の LT 枠。少し詰め気味で可）／ 社外向け
 発表日・イベント名: **2026/12/08 PHPerKaigi mini #7**（現地・東京日本橋タワー。20:20 から LT 6本）
 
@@ -12,8 +12,8 @@
 ## 1. このLTの目的・トーン
 
 - 目的: **mago をプロダクトに入れて試してみた結果を共有する**。聞いた人が「ちょっと触ってみようかな」と思えるくらいの材料を渡す
-- トーン: 導入をすすめるのではなく **検証レポート**。良かったこと（速い・CI に入れられた）と、合わなかったこと（analyze）を同じ温度で話す
-- 主役: **速さ（CI）**。山場は「つまったところ（format の差分）」と「結果：速い」
+- トーン: 導入をすすめるのではなく **検証レポート**。良かったこと（速い）と、合わなかったこと（analyze）を同じ温度で話す
+- 主役: **速さ**。山場は「つまったところ（format の差分）」と「結果：速い」
 - 聴衆: 社外の PHP エンジニア。**mago を知らない人も多い** 前提 → 冒頭で mago の概要を入れる
 - 持ち帰ってほしいこと: 「format と lint は入れてよかった。analyze はまだ様子見」「気になったら手元で一度 `mago format --check` を流してみて」
 
@@ -33,14 +33,14 @@
 
 ## 3. mago とは（一次情報: 公式サイト・GitHub）
 
-- 公式サイトのキャッチコピー: 「A PHP toolchain, _oxidized_.」 本文は「static analyzer, linter, and formatter for PHP, written in Rust」（https://mago.carthage.software/ → latest/en/。取得時点の最新は **1.62.0**）
+- 公式サイトのキャッチコピー: 「A PHP toolchain, _oxidized_.」 本文は「static analyzer, linter, and formatter for PHP, written in Rust」（https://mago.carthage.software/ → latest/en/。2026-12-08 時点の最新は **1.65.1**（2026-12-06 公開））
 - GitHub の一行説明: 「An extremely fast PHP linter, formatter, and static analyzer, written in Rust.」（https://github.com/carthage-software/mago）
 - トップページの見出しは「Three tools, one binary」: **Analyze / Lint / Format** の3つ。ドキュメントのナビにはこれに加えて **Guard**（アーキテクチャのルール）がある
 - 機能（README）: 高速（Rust 製）、lint（カスタマイズ可能なルール）、静的解析、多くの lint の自動修正、整形、意味的チェックなど
 - 影響元（README の Inspirations）: **Clippy**（Rust の linter。網羅的な lint の考え方）、**OXC**（Rust で高速なツールチェーンを作る点）、**Hakana**（深い静的解析）
 - 謝辞（Acknowledgements）: PHP-CS-Fixer、Psalm、PHPStan、PHP_CodeSniffer
 - ライセンス: MIT と Apache-2.0 のデュアルライセンス
-- 開発の勢い（松尾さんの発表 22〜23枚目より）: 2024年12月に v0.0.1、2025年12月に v1.0.0。2026-05-09 時点で 1.26.0 → 2026-12 時点で 1.62.0
+- 開発の勢い（松尾さんの発表 22〜23枚目より）: 2024年12月に v0.0.1、2025年12月に v1.0.0。2026-05-09 時点で 1.26.0 → 2026-12-08 時点で 1.65.1
 
 ### formatter の考え方（ツールの思想の話に使う）
 
@@ -71,10 +71,16 @@
 ### 公式のベンチマークと「1つのバイナリ・1つの設定」（2026-12-07 確認）
 
 - Benchmarks（https://mago.carthage.software/latest/en/ の §02）: 「Measured against WordPress on the latest stable release of every tool.」。「×」は一番遅い比較対象が mago の何倍遅いか
-  - スライドに載せたのは 2026-10-11 更新の表（発表者のスクリーンショット）: 静的解析 mago 0.74s / Phan 115s / Psalm 51.9s（×155）、lint 0.33s / PHPCS 67.6s / PHP-CS-Fixer 59.9s（×206）、format 0.33s / Pretty PHP 28.2s（×86）
+  - 「mago の特徴」スライドに載せたのは **2026-12-06 更新の表**（発表者のスクリーンショットから表の部分だけ切り出した `images/mago-benchmarks.png`。2026-12-08 差し替え）
+  - 以前の版で載せていた 2026-10-11 更新の表: 静的解析 mago 0.74s / Phan 115s / Psalm 51.9s（×155）、lint 0.33s / PHPCS 67.6s / PHP-CS-Fixer 59.9s（×206）、format 0.33s / Pretty PHP 28.2s（×86）
   - 表は自動で更新される。2026-12-06 更新の時点では 静的解析 0.79s / Phan 106s、lint 0.31s / PHPCS 58.7s、format 0.24s / Pretty PHP 29.6s
   - 松尾さんの発表（22枚目）の表は 2026-04-15 更新で、値が違う（×45・×29・×56）。混ぜない
 - 1つのバイナリ: 公式サイトの導入手順「Install. One command. No PHP runtime required. Single static binary.」。見出しは「Three tools, one binary」
+- 統合ツールの公式の言い方（2026-12-08 確認）
+  - README: 「Mago is a comprehensive toolchain for PHP that helps developers write better code.」
+  - README（Acknowledgements）: 「While Mago aims to offer a unified and faster alternative, these tools paved the way」（PHP-CS-Fixer・Psalm・PHPStan・PHP_CodeSniffer への言及）
+  - 公式サイト §01 見出し「Three tools, one binary」（Analyze / Lint / Format）。フッター「The oxidized PHP toolchain」
+  - FAQ に「What other PHP tools does Mago plan to replace?」の項がある（回答本文は未取得）
 - 1つの設定: Configuration（https://mago.carthage.software/latest/en/guide/configuration/）「Mago reads its configuration from a single file, typically `mago.toml` in your project root.」。`mago.{toml,yaml,yml,json}` も読める
 
 ## 4. きっかけ: 松尾さんの発表
@@ -82,11 +88,12 @@
 - 発表: 松尾篤さん（サイボウズ）「**20年以上続くプロダクトでも使い続けられる静的解析ツールを求めて**」
 - PHPカンファレンス香川2026 レギュラートーク（2026-05-09）
 - https://speakerdeck.com/matsuo_atsushi/phpconkagawa-static-analysis-tools-for-long-lived-codebases-202605
-- 内容（文字起こしより。スライド番号は文字起こしの番号）
+- 内容（文字起こしより。スライド番号は Speaker Deck のページ番号と一致することを 2026-12-08 に確認）
+- スライドに貼った画像: Speaker Deck の配信画像 `files.speakerdeck.com/presentations/84e5a8e734b64f58915d2cfde9180e57/slide_{0,20}.jpg`（表紙と21枚目「今後に向けて注目しているMago」の章扉。1920x1080、ビューアの操作ボタンが写っていないもの）→ `images/matsuo-01.jpg`・`matsuo-21.jpg`（2026-12-08 本人の指定で 22・24枚目から差し替え）
   - 22枚目: mago は「Rust で記述された PHP 向け開発支援ツール」。1つのバイナリで analyze・lint・format。非常に高速
   - 24枚目: 120万行超のコードを試しに解析したところ **約30秒** で完了。一方で、今すぐ全面移行はせず、将来の候補・補完ツールとして検証中
   - 26枚目の比較表: 実行速度は mago ◎、既存コードとの相性は「要検証」
-- 発表者（おさない）は、この 24枚目あたりの紹介をきっかけに、自社のプロダクトで試した
+- この発表を聴講したのは **PdM**（発表者本人ではない）。PdM が速さに注目して「入れてみたい」と言い、**導入・検証は発表者（おさない）が担当** した（2026-12-08 本人確認）
 - 松尾さんも「全面移行はせず、使えるかこれから検証」という温度感 → この LT の「試してみた」トーンとつながる
 
 ---
@@ -204,7 +211,16 @@
 | potentially-unsafe | `--potentially-unsafe` | 「Less risky than unsafe but still worth a quick review.」 |
 | unsafe | `--unsafe` | 「These may alter behaviour and need review.」 |
 
-- 自動修正のない指摘もある（linter overview は「Most issues ship with an automatic fix」＝大半は修正つき）
+- 自動修正のない指摘もある（linter overview は「Most issues ship with an automatic fix」＝大半は修正つき）。**安全度は「修正が付いている指摘」の分類で、「修正なし」は安全度の段階ではない**（混ぜて表にしない）
+- 安全度の定義（mago 1.65.1 のソース `crates/text-edit/src/lib.rs` の `Safety`。2026-12-08 確認。修正は既定で Safe）
+  - Safe: 「The semantic meaning of the code is preserved.」
+  - PotentiallyUnsafe: 「Likely safe, but changes semantics slightly or relies on heuristics.」
+  - Unsafe: 「Requires manual user review. Valid code, but changes logic significantly.」
+- ルールごとの安全度（同ソースの `crates/linter/src/rule/` を grep）
+  - unsafe の修正を持つルールは `no-empty-loop` だけ（中身が空のループを消す。説明文「removing the loop also removes the evaluation of its header (function calls, assignments, increments), which can change behavior」）
+  - potentially-unsafe: `strict-types`・`strict-assertions`・`assertion-style`・`strict-behavior`・`prefer-first-class-callable`・`str-contains`・`prefer-arrow-function` など15ルール
+  - safe の例: `prefer-static-closure`・`no-redundant-use` など
+- 導入時の safe 一括修正のコミット（format と同じコミット）では、クロージャへの `static` 付与が154行、使っていない `use` の削除が39行あった（差分の行数で確認。件数としてはスライドに出さない）
 - **安全度と「指摘のレベル」は別の軸**。レベル（error / warning / help / note）は指摘の重さで、`--minimum-fail-level`（既定 error）以上で CI が落ちる。ルールごとに `mago.toml` の `level` で変えられる（https://mago.carthage.software/latest/en/tools/linter/configuration-reference）
 - **baseline に入れられる指摘に制限はない**。`--generate-baseline` は見つかった指摘をすべて記録する（baseline のページ）。「動作に影響しない指摘は baseline に入れられない」は誤り（発表者の当初の理解。2026-12-07 に確認して訂正）
 
@@ -223,6 +239,7 @@
   2. 残りは **baseline に退避**（`mago lint --generate-baseline`）。新しいコードだけを違反扱いにする
   3. その後、baseline の指摘を **リスクの低い順に** 手で直した。リスクの段階（🟢 構文の機械的な置換 / 🟡 意味が変わりうる / 🔴 設計の変更）は **チーム独自の分類** で、mago の安全度とは別
 - スライドでは「potentially-unsafe と自動修正なしを baseline に入れた」と言う。unsafe は 0 件なので「unsafe を baseline に入れた」とは言わない
+- ⚠️ 下の baseline の件数（870 件・8 件など）は **スライドにもノートにも出さない**（2026-12-08 本人の指定）
 - 数字（baseline ファイルの `count` の合計）: 導入時 **870 件**（433 エントリ。safe fix で自動修正した **後に** 残った件数）→ 2026-11-30 時点 **8 件**（6 エントリ）
   - 導入時に多かった指摘: `literal-named-argument` 155 エントリ、`strict-types` 49、`no-empty` 36、`excessive-parameter-list` 36 など
   - 残っているのは `excessive-parameter-list`（引数が多すぎる）だけ。設計を変える必要があるもの
@@ -260,7 +277,7 @@
 | PHPArkitect | 約24秒 | 約2秒 | 必要 |
 
 - mago のジョブの残りは checkout などの準備
-- → **1秒で終わるので、手動だった整形チェックを全 PR の必須チェックにできた**
+- 導入前に整形のチェックが CI に無かったのは、速さが理由ではない（もともとチェックを入れていなかっただけ。CI 自体はあった。2026-12-08 本人確認）→ 「速いから CI に入れられた」とは言わない。言えるのは「毎 PR で回しても、mago のジョブは PR の待ち時間をほとんど増やさない」まで
 - （社内の評価より）lint の全量はおおよそ 0.25 秒。ルールを足しても CI の時間は実質変わらない
 
 ---
@@ -279,7 +296,7 @@
 - 本物らしい指摘も少しはあった → 「ほとんどが誤検知」と言う（「全部が誤検知」とは言わない）
 - 判断: **mago analyze は入れない。型チェックは PHPStan＋Larastan に任せる**。公式の Laravel プラグインが出たら再評価
 
-## 11. 今後の展望（スライド11枚目）
+## 11. 今後の展望（スライド16枚目）
 
 3つとも「検証中・検討中」。置き換えが決まったとは言わない。
 
