@@ -41,7 +41,7 @@ style: |
 
 <!-- _class: title -->
 
-# Laravel のプロダクトを mago にどこまで寄せられるか<br>〜寄せたもの、見送ったもの、これから〜
+# Laravelのプロダクトへmagoを導入するにあたりやったこと
 
 2026/12/08 PHPerKaigi mini #7
 
@@ -263,7 +263,7 @@ style: |
 
 <span class="note">※そもそも自動修正が付いていない指摘もある</span>
 
-<span class="note">出典: https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options<br>https://github.com/carthage-software/mago/blob/1.65.1/crates/text-edit/src/lib.rs</span>
+<span class="note">出典: https://mago.carthage.software/latest/en/fundamentals/shared-reporting-options</span>
 
 <!--
 〜3:30 「--fix だけなら safe しか当たらない（--potentially-unsafe・--unsafe を付けたときだけ次の段階が当たる）。だから安全なものから段階的に直せる」と言い、次の枚の直し方につなげる。表は「下に行くほど意味が変わるリスクが大きい」を言う。safe の例（static クロージャ・使っていない use）は導入時に実際に一括で直ったもの。potentially-unsafe の例のうち strict_types は実際に baseline に入ったもの。in_array の `strict: true` は strict-behavior ルールの修正の例（mago は名前付き引数で足す）。unsafe の例（no-empty-loop）はうちのコードには無く、mago のルールから持ってきた例なので「たとえば」と言う。最後に「安全度とは別に、そもそも自動修正が付いていない指摘もある」と分けて言う。自動修正なしを安全度の一番下（いちばん危ない）のように言わない。件数は言わず「半分ほどに自動修正が付いていた」と濁す。
@@ -313,7 +313,7 @@ style: |
 
 # まとめ
 
-* うちのプロダクトの最終的な採用状況
+* プロダクトの最終的な採用状況
 
 | | 結果 | 理由になった条件 |
 |---|---|---|
@@ -380,10 +380,9 @@ https://2026.kphpug.jp/
 <div>
 
 - 参加者のアイコンで作る、交換用のシール
-- **2026/12/19まで**に、次の2つが必要
+- **2026/12/19まで**に下記2点をお願いします！
   1. Peatix でチケットを購入
-  2. 画像投稿フォームに投稿
-- チケットを買うだけでは申し込みにならない
+  2. PHPerシールの画像設定
 
 </div>
 
